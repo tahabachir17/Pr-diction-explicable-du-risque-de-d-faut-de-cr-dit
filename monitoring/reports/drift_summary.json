@@ -1,0 +1,1122 @@
+[
+  {
+    "n_reference": 200,
+    "n_current": 400,
+    "overall_status": "stable",
+    "n_features_alert": 0,
+    "n_features_warning": 0,
+    "max_psi": 0.1436147733717884,
+    "shap_psi": [
+      {
+        "feature": "num_dependents",
+        "psi": 0.1436147733717884,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "job",
+        "psi": 0.13516159320096932,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "checking_status",
+        "psi": 0.09882851182691192,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "credit_amount",
+        "psi": 0.09326715267458098,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "credit_history",
+        "psi": 0.08960822019884665,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "foreign_worker",
+        "psi": 0.07711275212307003,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "savings_status",
+        "psi": 0.07595724129660789,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "installment_commitment",
+        "psi": 0.07508043247357357,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "other_parties",
+        "psi": 0.06968083394296529,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "employment",
+        "psi": 0.06460963267861163,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "property_magnitude",
+        "psi": 0.05622187340323591,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "other_payment_plans",
+        "psi": 0.05353089323200919,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "age",
+        "psi": 0.04923504861102996,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "residence_since",
+        "psi": 0.04867943906788441,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "personal_status",
+        "psi": 0.04772826597765298,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "housing",
+        "psi": 0.04603152177247198,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "existing_credits",
+        "psi": 0.0424603766946784,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "own_telephone",
+        "psi": 0.04231352299272194,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "duration",
+        "psi": 0.03288499345244846,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "purpose",
+        "psi": 0.03064240052496922,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      }
+    ],
+    "importance_shift": {
+      "spearman_rank_correlation": 0.9984962406015038,
+      "top_k": 5,
+      "reference_top_features": [
+        "checking_status",
+        "duration",
+        "credit_amount",
+        "purpose",
+        "credit_history"
+      ],
+      "current_top_features": [
+        "checking_status",
+        "duration",
+        "credit_amount",
+        "purpose",
+        "credit_history"
+      ],
+      "top_k_overlap": 1.0,
+      "mean_abs_shap": {
+        "checking_status": {
+          "reference": 0.65398062617518,
+          "current": 0.65480631584418,
+          "relative_change": 0.0012625598312105764
+        },
+        "credit_history": {
+          "reference": 0.2752282540919259,
+          "current": 0.2823611162183806,
+          "relative_change": 0.02591616965330316
+        },
+        "purpose": {
+          "reference": 0.2937980152620003,
+          "current": 0.31641966769238933,
+          "relative_change": 0.07699729492773714
+        },
+        "savings_status": {
+          "reference": 0.27347146849147974,
+          "current": 0.28030667102866574,
+          "relative_change": 0.024994207164883698
+        },
+        "employment": {
+          "reference": 0.17354289163369685,
+          "current": 0.16960672338726,
+          "relative_change": -0.0226812415614371
+        },
+        "personal_status": {
+          "reference": 0.19317754197050818,
+          "current": 0.1947452575614443,
+          "relative_change": 0.008115413287365224
+        },
+        "other_parties": {
+          "reference": 0.03329599763535953,
+          "current": 0.026745318024331936,
+          "relative_change": -0.19674075192371446
+        },
+        "property_magnitude": {
+          "reference": 0.13317184729734435,
+          "current": 0.1459487411088776,
+          "relative_change": 0.09594290438060243
+        },
+        "other_payment_plans": {
+          "reference": 0.17626907340250908,
+          "current": 0.1774664781105821,
+          "relative_change": 0.0067930504481178745
+        },
+        "housing": {
+          "reference": 0.10494684620411135,
+          "current": 0.10614631879958324,
+          "relative_change": 0.011429334361583394
+        },
+        "job": {
+          "reference": 0.024009015692572574,
+          "current": 0.022488715296494776,
+          "relative_change": -0.06332206265685418
+        },
+        "own_telephone": {
+          "reference": 0.09006263088900596,
+          "current": 0.0889624147466384,
+          "relative_change": -0.012216122619283284
+        },
+        "foreign_worker": {
+          "reference": 0.022038576463237404,
+          "current": 0.021842541506048294,
+          "relative_change": -0.00889508256158113
+        },
+        "duration": {
+          "reference": 0.47140625066473146,
+          "current": 0.4548447973979637,
+          "relative_change": -0.035132018812604394
+        },
+        "credit_amount": {
+          "reference": 0.38152899525361134,
+          "current": 0.37919088347349317,
+          "relative_change": -0.0061282676001016435
+        },
+        "installment_commitment": {
+          "reference": 0.18092939922469667,
+          "current": 0.1788361758523388,
+          "relative_change": -0.011569282721967828
+        },
+        "residence_since": {
+          "reference": 0.06411665770574473,
+          "current": 0.06287101232970599,
+          "relative_change": -0.019427796466497817
+        },
+        "age": {
+          "reference": 0.1334759700257564,
+          "current": 0.13404551814412116,
+          "relative_change": 0.004267046107629671
+        },
+        "existing_credits": {
+          "reference": 0.04680629069567658,
+          "current": 0.04549505549075548,
+          "relative_change": -0.02801408070163963
+        },
+        "num_dependents": {
+          "reference": 0.053372977264225484,
+          "current": 0.05087951899986365,
+          "relative_change": -0.04671761614442328
+        }
+      }
+    },
+    "thresholds": {
+      "warning": 0.1,
+      "alert": 0.25
+    },
+    "scenario": "stable",
+    "feature_psi": [
+      {
+        "feature": "age",
+        "psi": 0.24645525412207903,
+        "noise_threshold": 0.1624949575009644,
+        "status": "warning"
+      },
+      {
+        "feature": "employment",
+        "psi": 0.08376363303481056,
+        "noise_threshold": 0.09957528101990716,
+        "status": "stable"
+      },
+      {
+        "feature": "credit_amount",
+        "psi": 0.06465761672036235,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "purpose",
+        "psi": 0.0631941998835511,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "savings_status",
+        "psi": 0.0530982924991834,
+        "noise_threshold": 0.09957528101990716,
+        "status": "stable"
+      },
+      {
+        "feature": "duration",
+        "psi": 0.04451314811985699,
+        "noise_threshold": 0.1385648017993677,
+        "status": "stable"
+      },
+      {
+        "feature": "job",
+        "psi": 0.023810058380351617,
+        "noise_threshold": 0.08508650047608277,
+        "status": "stable"
+      },
+      {
+        "feature": "installment_commitment",
+        "psi": 0.023751345068539403,
+        "noise_threshold": 0.06907755278982135,
+        "status": "stable"
+      },
+      {
+        "feature": "personal_status",
+        "psi": 0.0195418288198048,
+        "noise_threshold": 0.08508650047608277,
+        "status": "stable"
+      },
+      {
+        "feature": "residence_since",
+        "psi": 0.017131276209703856,
+        "noise_threshold": 0.08508650047608277,
+        "status": "stable"
+      },
+      {
+        "feature": "credit_history",
+        "psi": 0.015215117024340976,
+        "noise_threshold": 0.09957528101990716,
+        "status": "stable"
+      },
+      {
+        "feature": "own_telephone",
+        "psi": 0.009277731076562918,
+        "noise_threshold": 0.04976172450765911,
+        "status": "stable"
+      },
+      {
+        "feature": "other_parties",
+        "psi": 0.00890302123273918,
+        "noise_threshold": 0.06907755278982135,
+        "status": "stable"
+      },
+      {
+        "feature": "checking_status",
+        "psi": 0.006546717927425919,
+        "noise_threshold": 0.08508650047608277,
+        "status": "stable"
+      },
+      {
+        "feature": "property_magnitude",
+        "psi": 0.005240688270602864,
+        "noise_threshold": 0.08508650047608277,
+        "status": "stable"
+      },
+      {
+        "feature": "existing_credits",
+        "psi": 0.0027218501214146045,
+        "noise_threshold": 0.04976172450765911,
+        "status": "stable"
+      },
+      {
+        "feature": "housing",
+        "psi": 0.002655395995839923,
+        "noise_threshold": 0.06907755278982135,
+        "status": "stable"
+      },
+      {
+        "feature": "other_payment_plans",
+        "psi": 0.0013660024898622366,
+        "noise_threshold": 0.06907755278982135,
+        "status": "stable"
+      },
+      {
+        "feature": "foreign_worker",
+        "psi": 0.0,
+        "noise_threshold": 0.04976172450765911,
+        "status": "stable"
+      },
+      {
+        "feature": "num_dependents",
+        "psi": 0.0,
+        "noise_threshold": 0.0,
+        "status": "stable"
+      }
+    ],
+    "evidently": {
+      "shap": {
+        "html": "monitoring/reports/evidently_shap_drift_stable.html",
+        "columns": {
+          "checking_status": {
+            "method": "psi",
+            "score": 0.1910594707408457
+          },
+          "credit_history": {
+            "method": "psi",
+            "score": 0.2135525354448434
+          },
+          "purpose": {
+            "method": "psi",
+            "score": 0.047886635099343655
+          },
+          "savings_status": {
+            "method": "psi",
+            "score": 0.062401296219740596
+          },
+          "employment": {
+            "method": "psi",
+            "score": 0.14182868151820557
+          },
+          "personal_status": {
+            "method": "psi",
+            "score": 0.033978144185780386
+          },
+          "other_parties": {
+            "method": "psi",
+            "score": 0.05133111136478368
+          },
+          "property_magnitude": {
+            "method": "psi",
+            "score": 0.03784690472349363
+          },
+          "other_payment_plans": {
+            "method": "psi",
+            "score": 0.1140734017063756
+          },
+          "housing": {
+            "method": "psi",
+            "score": 0.09309945567722705
+          },
+          "job": {
+            "method": "psi",
+            "score": 0.16989262977482086
+          },
+          "own_telephone": {
+            "method": "psi",
+            "score": 0.05287541305362559
+          },
+          "foreign_worker": {
+            "method": "psi",
+            "score": 0.056255420145476374
+          },
+          "duration": {
+            "method": "psi",
+            "score": 0.08133784806907222
+          },
+          "credit_amount": {
+            "method": "psi",
+            "score": 0.2025370873208455
+          },
+          "installment_commitment": {
+            "method": "psi",
+            "score": 0.09195664574762116
+          },
+          "residence_since": {
+            "method": "psi",
+            "score": 0.0814221874152795
+          },
+          "age": {
+            "method": "psi",
+            "score": 0.08253136796251126
+          },
+          "existing_credits": {
+            "method": "psi",
+            "score": 0.025555185860746954
+          },
+          "num_dependents": {
+            "method": "psi",
+            "score": 0.08640349428423894
+          }
+        },
+        "n_drifted_columns": 6,
+        "share_drifted_columns": 0.3,
+        "threshold": 0.1,
+        "n_columns": 20
+      },
+      "data": {
+        "html": "monitoring/reports/evidently_data_drift_stable.html",
+        "columns": {
+          "duration": {
+            "method": "K-S p_value",
+            "score": 0.9910574454396103
+          },
+          "credit_amount": {
+            "method": "K-S p_value",
+            "score": 0.7161848267754904
+          },
+          "installment_commitment": {
+            "method": "chi-square p_value",
+            "score": 1.6270977216255644e-05
+          },
+          "residence_since": {
+            "method": "chi-square p_value",
+            "score": 0.07315217010715487
+          },
+          "age": {
+            "method": "K-S p_value",
+            "score": 0.05722994272855717
+          },
+          "existing_credits": {
+            "method": "chi-square p_value",
+            "score": 0.057468553656601834
+          },
+          "num_dependents": {
+            "method": "Z-test p_value",
+            "score": 0.6227766286908318
+          },
+          "checking_status": {
+            "method": "chi-square p_value",
+            "score": 0.4681409188255944
+          },
+          "credit_history": {
+            "method": "chi-square p_value",
+            "score": 0.1852917772783957
+          },
+          "purpose": {
+            "method": "chi-square p_value",
+            "score": 0.02838265180947341
+          },
+          "savings_status": {
+            "method": "chi-square p_value",
+            "score": 1.701873119272943e-05
+          },
+          "employment": {
+            "method": "chi-square p_value",
+            "score": 2.3479091015636407e-05
+          },
+          "personal_status": {
+            "method": "chi-square p_value",
+            "score": 0.032415092562228374
+          },
+          "other_parties": {
+            "method": "chi-square p_value",
+            "score": 0.2173679533364963
+          },
+          "property_magnitude": {
+            "method": "chi-square p_value",
+            "score": 0.5628498959257917
+          },
+          "other_payment_plans": {
+            "method": "chi-square p_value",
+            "score": 0.7433636901078369
+          },
+          "housing": {
+            "method": "chi-square p_value",
+            "score": 0.5745484625681161
+          },
+          "job": {
+            "method": "chi-square p_value",
+            "score": 0.1072671197106396
+          },
+          "own_telephone": {
+            "method": "Z-test p_value",
+            "score": 0.2674483823751663
+          },
+          "foreign_worker": {
+            "method": "Z-test p_value",
+            "score": 1.0
+          }
+        },
+        "n_drifted_columns": 5,
+        "share_drifted_columns": 0.25,
+        "threshold": null,
+        "n_columns": 20
+      }
+    },
+    "mean_probability_default": 0.3059712879941799,
+    "share_high_risk": 0.5975
+  },
+  {
+    "n_reference": 200,
+    "n_current": 400,
+    "overall_status": "alert",
+    "n_features_alert": 6,
+    "n_features_warning": 5,
+    "max_psi": 0.7507358367254885,
+    "shap_psi": [
+      {
+        "feature": "checking_status",
+        "psi": 0.7507358367254885,
+        "noise_threshold": 0.1624949575009644,
+        "status": "alert"
+      },
+      {
+        "feature": "savings_status",
+        "psi": 0.6583169505976627,
+        "noise_threshold": 0.1624949575009644,
+        "status": "alert"
+      },
+      {
+        "feature": "duration",
+        "psi": 0.4327268835159823,
+        "noise_threshold": 0.1624949575009644,
+        "status": "alert"
+      },
+      {
+        "feature": "other_parties",
+        "psi": 0.31519278567705056,
+        "noise_threshold": 0.1624949575009644,
+        "status": "alert"
+      },
+      {
+        "feature": "other_payment_plans",
+        "psi": 0.30650605321086183,
+        "noise_threshold": 0.1624949575009644,
+        "status": "alert"
+      },
+      {
+        "feature": "num_dependents",
+        "psi": 0.25078236697264206,
+        "noise_threshold": 0.1624949575009644,
+        "status": "alert"
+      },
+      {
+        "feature": "job",
+        "psi": 0.1972520872399712,
+        "noise_threshold": 0.1624949575009644,
+        "status": "warning"
+      },
+      {
+        "feature": "residence_since",
+        "psi": 0.1901257966212877,
+        "noise_threshold": 0.1624949575009644,
+        "status": "warning"
+      },
+      {
+        "feature": "purpose",
+        "psi": 0.1755112800864258,
+        "noise_threshold": 0.1624949575009644,
+        "status": "warning"
+      },
+      {
+        "feature": "own_telephone",
+        "psi": 0.1715512842357391,
+        "noise_threshold": 0.1624949575009644,
+        "status": "warning"
+      },
+      {
+        "feature": "age",
+        "psi": 0.16605576096344016,
+        "noise_threshold": 0.1624949575009644,
+        "status": "warning"
+      },
+      {
+        "feature": "foreign_worker",
+        "psi": 0.16000237610034143,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "property_magnitude",
+        "psi": 0.15559344281714163,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "credit_amount",
+        "psi": 0.15238832344330763,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "housing",
+        "psi": 0.1335537450562399,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "personal_status",
+        "psi": 0.11922706974916526,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "existing_credits",
+        "psi": 0.09618238282728739,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "employment",
+        "psi": 0.0910062558872862,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "credit_history",
+        "psi": 0.0722473833579336,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      },
+      {
+        "feature": "installment_commitment",
+        "psi": 0.0686633668807832,
+        "noise_threshold": 0.1624949575009644,
+        "status": "stable"
+      }
+    ],
+    "importance_shift": {
+      "spearman_rank_correlation": 0.9909774436090225,
+      "top_k": 5,
+      "reference_top_features": [
+        "checking_status",
+        "duration",
+        "credit_amount",
+        "purpose",
+        "credit_history"
+      ],
+      "current_top_features": [
+        "checking_status",
+        "duration",
+        "credit_amount",
+        "credit_history",
+        "savings_status"
+      ],
+      "top_k_overlap": 0.8,
+      "mean_abs_shap": {
+        "checking_status": {
+          "reference": 0.65398062617518,
+          "current": 0.6245231119473464,
+          "relative_change": -0.04504340503184548
+        },
+        "credit_history": {
+          "reference": 0.2752282540919259,
+          "current": 0.27793687480210794,
+          "relative_change": 0.009841361378790355
+        },
+        "purpose": {
+          "reference": 0.2937980152620003,
+          "current": 0.25171225964382754,
+          "relative_change": -0.14324724277153023
+        },
+        "savings_status": {
+          "reference": 0.27347146849147974,
+          "current": 0.2583307324211637,
+          "relative_change": -0.055364956914078875
+        },
+        "employment": {
+          "reference": 0.17354289163369685,
+          "current": 0.18755923558754148,
+          "relative_change": 0.08076587765604747
+        },
+        "personal_status": {
+          "reference": 0.19317754197050818,
+          "current": 0.18980985988950125,
+          "relative_change": -0.01743309313617643
+        },
+        "other_parties": {
+          "reference": 0.03329599763535953,
+          "current": 0.021635597510394292,
+          "relative_change": -0.3502042573498977
+        },
+        "property_magnitude": {
+          "reference": 0.13317184729734435,
+          "current": 0.11802569480743841,
+          "relative_change": -0.11373389193869242
+        },
+        "other_payment_plans": {
+          "reference": 0.17626907340250908,
+          "current": 0.1581907292237156,
+          "relative_change": -0.10256106661098259
+        },
+        "housing": {
+          "reference": 0.10494684620411135,
+          "current": 0.11440676745958626,
+          "relative_change": 0.09014011947520703
+        },
+        "job": {
+          "reference": 0.024009015692572574,
+          "current": 0.022683002163103084,
+          "relative_change": -0.05522981643201956
+        },
+        "own_telephone": {
+          "reference": 0.09006263088900596,
+          "current": 0.07683474584948272,
+          "relative_change": -0.14687429079968292
+        },
+        "foreign_worker": {
+          "reference": 0.022038576463237404,
+          "current": 0.02162882874952629,
+          "relative_change": -0.01859229494137345
+        },
+        "duration": {
+          "reference": 0.47140625066473146,
+          "current": 0.48566312620183455,
+          "relative_change": 0.03024328913112454
+        },
+        "credit_amount": {
+          "reference": 0.38152899525361134,
+          "current": 0.4000560787852737,
+          "relative_change": 0.04856009310458418
+        },
+        "installment_commitment": {
+          "reference": 0.18092939922469667,
+          "current": 0.19317016312561464,
+          "relative_change": 0.06765491928511008
+        },
+        "residence_since": {
+          "reference": 0.06411665770574473,
+          "current": 0.06828012359503191,
+          "relative_change": 0.06493579107522945
+        },
+        "age": {
+          "reference": 0.1334759700257564,
+          "current": 0.13702622548502405,
+          "relative_change": 0.026598461569943825
+        },
+        "existing_credits": {
+          "reference": 0.04680629069567658,
+          "current": 0.04288647529669106,
+          "relative_change": -0.08374548251190175
+        },
+        "num_dependents": {
+          "reference": 0.053372977264225484,
+          "current": 0.04996525533933891,
+          "relative_change": -0.06384732685892028
+        }
+      }
+    },
+    "thresholds": {
+      "warning": 0.1,
+      "alert": 0.25
+    },
+    "scenario": "drifted",
+    "feature_psi": [
+      {
+        "feature": "checking_status",
+        "psi": 0.7740654371956098,
+        "noise_threshold": 0.08508650047608277,
+        "status": "alert"
+      },
+      {
+        "feature": "purpose",
+        "psi": 0.7534124479572984,
+        "noise_threshold": 0.1624949575009644,
+        "status": "alert"
+      },
+      {
+        "feature": "age",
+        "psi": 0.5440518232556893,
+        "noise_threshold": 0.1624949575009644,
+        "status": "alert"
+      },
+      {
+        "feature": "duration",
+        "psi": 0.3043014284696285,
+        "noise_threshold": 0.1385648017993677,
+        "status": "alert"
+      },
+      {
+        "feature": "savings_status",
+        "psi": 0.28127736056819513,
+        "noise_threshold": 0.09957528101990716,
+        "status": "alert"
+      },
+      {
+        "feature": "credit_amount",
+        "psi": 0.16461059462806854,
+        "noise_threshold": 0.1624949575009644,
+        "status": "warning"
+      },
+      {
+        "feature": "employment",
+        "psi": 0.05219024517382514,
+        "noise_threshold": 0.09957528101990716,
+        "status": "stable"
+      },
+      {
+        "feature": "personal_status",
+        "psi": 0.04889676465696182,
+        "noise_threshold": 0.08508650047608277,
+        "status": "stable"
+      },
+      {
+        "feature": "residence_since",
+        "psi": 0.032522432631644504,
+        "noise_threshold": 0.08508650047608277,
+        "status": "stable"
+      },
+      {
+        "feature": "other_parties",
+        "psi": 0.028746299443785105,
+        "noise_threshold": 0.06907755278982135,
+        "status": "stable"
+      },
+      {
+        "feature": "credit_history",
+        "psi": 0.020500061461164603,
+        "noise_threshold": 0.09957528101990716,
+        "status": "stable"
+      },
+      {
+        "feature": "property_magnitude",
+        "psi": 0.008701507851066853,
+        "noise_threshold": 0.08508650047608277,
+        "status": "stable"
+      },
+      {
+        "feature": "other_payment_plans",
+        "psi": 0.007468381832117331,
+        "noise_threshold": 0.06907755278982135,
+        "status": "stable"
+      },
+      {
+        "feature": "installment_commitment",
+        "psi": 0.00565122522990765,
+        "noise_threshold": 0.06907755278982135,
+        "status": "stable"
+      },
+      {
+        "feature": "job",
+        "psi": 0.005392119864931417,
+        "noise_threshold": 0.08508650047608277,
+        "status": "stable"
+      },
+      {
+        "feature": "existing_credits",
+        "psi": 0.004579827166008543,
+        "noise_threshold": 0.04976172450765911,
+        "status": "stable"
+      },
+      {
+        "feature": "own_telephone",
+        "psi": 0.0037218546377035793,
+        "noise_threshold": 0.04976172450765911,
+        "status": "stable"
+      },
+      {
+        "feature": "housing",
+        "psi": 0.0010940868420307643,
+        "noise_threshold": 0.06907755278982135,
+        "status": "stable"
+      },
+      {
+        "feature": "foreign_worker",
+        "psi": 0.00022396345246200635,
+        "noise_threshold": 0.04976172450765911,
+        "status": "stable"
+      },
+      {
+        "feature": "num_dependents",
+        "psi": 0.0,
+        "noise_threshold": 0.0,
+        "status": "stable"
+      }
+    ],
+    "evidently": {
+      "shap": {
+        "html": "monitoring/reports/evidently_shap_drift_drifted.html",
+        "columns": {
+          "checking_status": {
+            "method": "psi",
+            "score": 0.6789459819648929
+          },
+          "credit_history": {
+            "method": "psi",
+            "score": 0.11542658271494617
+          },
+          "purpose": {
+            "method": "psi",
+            "score": 0.20452504348314218
+          },
+          "savings_status": {
+            "method": "psi",
+            "score": 0.8129916333764514
+          },
+          "employment": {
+            "method": "psi",
+            "score": 0.14938535593037447
+          },
+          "personal_status": {
+            "method": "psi",
+            "score": 0.12097187817616013
+          },
+          "other_parties": {
+            "method": "psi",
+            "score": 0.12463992161250478
+          },
+          "property_magnitude": {
+            "method": "psi",
+            "score": 0.20284197359845202
+          },
+          "other_payment_plans": {
+            "method": "psi",
+            "score": 0.19092176653289888
+          },
+          "housing": {
+            "method": "psi",
+            "score": 0.05658643592776223
+          },
+          "job": {
+            "method": "psi",
+            "score": 0.12772279185699056
+          },
+          "own_telephone": {
+            "method": "psi",
+            "score": 0.20706109048587762
+          },
+          "foreign_worker": {
+            "method": "psi",
+            "score": 0.03906346564431321
+          },
+          "duration": {
+            "method": "psi",
+            "score": 0.39842318584664266
+          },
+          "credit_amount": {
+            "method": "psi",
+            "score": 0.09140739975539072
+          },
+          "installment_commitment": {
+            "method": "psi",
+            "score": 0.07369687819850716
+          },
+          "residence_since": {
+            "method": "psi",
+            "score": 0.33528645525819695
+          },
+          "age": {
+            "method": "psi",
+            "score": 0.18805907930388094
+          },
+          "existing_credits": {
+            "method": "psi",
+            "score": 0.146818653645799
+          },
+          "num_dependents": {
+            "method": "psi",
+            "score": 0.19483781095850855
+          }
+        },
+        "n_drifted_columns": 16,
+        "share_drifted_columns": 0.8,
+        "threshold": 0.1,
+        "n_columns": 20
+      },
+      "data": {
+        "html": "monitoring/reports/evidently_data_drift_drifted.html",
+        "columns": {
+          "duration": {
+            "method": "K-S p_value",
+            "score": 1.631660725767663e-08
+          },
+          "credit_amount": {
+            "method": "K-S p_value",
+            "score": 0.0031417486775911162
+          },
+          "installment_commitment": {
+            "method": "chi-square p_value",
+            "score": 0.08589389328593018
+          },
+          "residence_since": {
+            "method": "chi-square p_value",
+            "score": 0.0010142237109093248
+          },
+          "age": {
+            "method": "K-S p_value",
+            "score": 1.0447705977863681e-05
+          },
+          "existing_credits": {
+            "method": "chi-square p_value",
+            "score": 0.0633515331309549
+          },
+          "num_dependents": {
+            "method": "Z-test p_value",
+            "score": 0.10655835514143375
+          },
+          "checking_status": {
+            "method": "chi-square p_value",
+            "score": 2.8533355437497535e-78
+          },
+          "credit_history": {
+            "method": "chi-square p_value",
+            "score": 0.07373441175187719
+          },
+          "purpose": {
+            "method": "chi-square p_value",
+            "score": 2.2985912587914327e-88
+          },
+          "savings_status": {
+            "method": "chi-square p_value",
+            "score": 8.635864296540685e-17
+          },
+          "employment": {
+            "method": "chi-square p_value",
+            "score": 0.001650819564132536
+          },
+          "personal_status": {
+            "method": "chi-square p_value",
+            "score": 1.4781696411970547e-05
+          },
+          "other_parties": {
+            "method": "chi-square p_value",
+            "score": 0.013585448541205804
+          },
+          "property_magnitude": {
+            "method": "chi-square p_value",
+            "score": 0.3201030783169923
+          },
+          "other_payment_plans": {
+            "method": "chi-square p_value",
+            "score": 0.1959485412915718
+          },
+          "housing": {
+            "method": "chi-square p_value",
+            "score": 0.8038788595903277
+          },
+          "job": {
+            "method": "chi-square p_value",
+            "score": 0.5697682645606121
+          },
+          "own_telephone": {
+            "method": "Z-test p_value",
+            "score": 0.4820221398133686
+          },
+          "foreign_worker": {
+            "method": "Z-test p_value",
+            "score": 0.8618803733459679
+          }
+        },
+        "n_drifted_columns": 10,
+        "share_drifted_columns": 0.5,
+        "threshold": null,
+        "n_columns": 20
+      }
+    },
+    "mean_probability_default": 0.4779735496127978,
+    "share_high_risk": 0.865
+  }
+]

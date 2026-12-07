@@ -1,80 +1,82 @@
-import pytest
-from fastapi.testclient import TestClient
+"""Tests de l'API FastAPI (prédiction + explications + monitoring)."""
 
-EXAMPLE = {
-    "checking_status": "<0", "duration": 48, "credit_history": "existing paid",
-    "purpose": "radio/tv", "credit_amount": 5951, "savings_status": "<100",
-    "employment": "1<=X<4", "installment_commitment": 2, "other_parties": "none",
-    "residence_since": 2, "property_magnitude": "real estate", "age": 22,
-    "other_payment_plans": "none", "housing": "own", "existing_credits": 1,
-    "job": "skilled", "num_dependents": 1, "own_telephone": "none",
-}
+import json
+import os
+from pathlib import Path
+
+from credit_xai import config
 
 
-@pytest.fixture(scope="module")
-def client(pyfunc_dir, tmp_path_factory, monkeypatch_module):
-    log = tmp_path_factory.mktemp("logs") / "predictions.jsonl"
-    monkeypatch_module.setenv("MODEL_URI", str(pyfunc_dir))
-    monkeypatch_module.setenv("PREDICTION_LOG", str(log))
-    monkeypatch_module.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch_module.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
-    import app as app_module
-
-    with TestClient(app_module.app) as c:
-        yield c
+def test_health(api_client):
+    body = api_client.get("/health").json()
+    assert body["status"] == "ok"
 
 
-@pytest.fixture(scope="module")
-def monkeypatch_module():
-    mp = pytest.MonkeyPatch()
-    yield mp
-    mp.undo()
+def test_model_info(api_client):
+    body = api_client.get("/model/info?top=5").json()
+    assert len(body["global_importance"]) == 5
+    assert 0 < body["decision_threshold"] < 1
+    assert body["metrics"]["test_roc_auc"] > 0.7
 
 
-def test_health(client):
-    r = client.get("/health")
-    assert r.status_code == 200
-    assert r.json()["status"] == "ok"
-
-
-def test_predict_returns_prediction_and_top3(client):
-    r = client.post("/predict", json=EXAMPLE)
-    assert r.status_code == 200
-    body = r.json()
-    assert 0 <= body["default_probability"] <= 1
-    assert body["decision"] in {"accord", "refus"}
+def test_predict_returns_prediction_and_top3_shap(api_client, application, explainable):
+    resp = api_client.post("/predict", json=application)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert 0.0 <= body["probability_default"] <= 1.0
+    assert body["prediction"] == int(body["probability_default"] >= body["threshold"])
+    assert body["decision"] == ("high_risk" if body["prediction"] else "low_risk")
     assert len(body["top_factors"]) == 3
-    assert {"feature", "value", "shap_value", "impact"} <= set(body["top_factors"][0])
+    assert {f["feature"] for f in body["top_factors"]} <= set(config.MODEL_FEATURES)
+    assert "Principaux facteurs" in body["explanation"]
+    # Cohérence avec l'explainer : mêmes facteurs que l'explication directe.
+    model, _ = explainable
+    import pandas as pd
+
+    direct = model.explain(pd.DataFrame([application]))[0]
+    assert [f["feature"] for f in direct["top_factors"]] == [f["feature"] for f in body["top_factors"]]
 
 
-def test_predict_rejects_unknown_category(client):
-    bad = {**EXAMPLE, "checking_status": "millionnaire"}
-    assert client.post("/predict", json=bad).status_code == 422
+def test_predict_rejects_unknown_category(api_client, application):
+    application["checking_status"] = "unknown"
+    assert api_client.post("/predict", json=application).status_code == 422
 
 
-def test_predict_rejects_missing_field(client):
-    bad = {k: v for k, v in EXAMPLE.items() if k != "age"}
-    assert client.post("/predict", json=bad).status_code == 422
+def test_predict_rejects_missing_field(api_client, application):
+    application.pop("age")
+    assert api_client.post("/predict", json=application).status_code == 422
 
 
-def test_narrative_template_fallback(client):
-    r = client.post("/predict?narrative=true", json=EXAMPLE)
-    body = r.json()
+def test_predict_rejects_out_of_range(api_client, application):
+    application["duration"] = 0
+    assert api_client.post("/predict", json=application).status_code == 422
+
+
+def test_batch(api_client, application):
+    resp = api_client.post("/predict/batch", json={"applications": [application, application]})
+    assert resp.status_code == 200
+    preds = resp.json()["predictions"]
+    assert len(preds) == 2 and preds[0] == preds[1]
+
+
+def test_narrative_falls_back_to_template_without_llm(api_client, application):
+    body = api_client.post("/explain/narrative", json=application).json()
     assert body["narrative_source"] == "template"
-    assert "Probabilité de défaut" in body["narrative"]
+    assert body["narrative"]
 
 
-def test_explain_global(client):
-    body = client.get("/explain/global").json()
-    assert "checking_status" in body["global_importance"]
-    assert body["excluded_sensitive_features"] == ["personal_status", "foreign_worker"]
+def test_predictions_are_logged_with_shap(api_client, application):
+    api_client.post("/predict", json=application)
+    lines = Path(os.environ["PREDICTION_LOG_PATH"]).read_text(encoding="utf-8").splitlines()
+    record = json.loads(lines[-1])
+    assert set(record["shap_values"]) == set(config.MODEL_FEATURES)
+    assert record["features"]["age"] == application["age"]
 
 
-def test_batch_then_drift_endpoint(client):
-    batch = [{**EXAMPLE, "duration": 6 + i % 40, "credit_amount": 1000 + 150 * i} for i in range(40)]
-    r = client.post("/predict/batch", json=batch)
-    assert r.status_code == 200 and len(r.json()) == 40
-    drift = client.get("/monitoring/drift").json()
-    assert drift["n_current"] >= 40
-    assert drift["overall_status"] in {"stable", "warning", "drift"}
-    assert len(drift["shap_psi"]) == 18
+def test_drift_endpoint(api_client, application):
+    assert api_client.get("/monitoring/drift").status_code == 409  # pas assez de données
+    api_client.post("/predict/batch", json={"applications": [application] * 40})
+    body = api_client.get("/monitoring/drift").json()
+    assert body["n_current"] == 40
+    # 40 fois le même client : distribution dégénérée => dérive des explications détectée.
+    assert body["overall_status"] == "alert"

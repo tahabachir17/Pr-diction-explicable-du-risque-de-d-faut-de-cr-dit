@@ -1,276 +1,405 @@
-"""Entraînement + SHAP + enregistrement MLflow (tracking & registry).
+"""Entraînement XGBoost + explications SHAP + enregistrement MLflow (Tracking & Registry).
 
-Usage :
-    python train.py                     # entraîne, logge, enregistre et promeut "champion"
-    python train.py --no-register       # sans Model Registry
-    python train.py --skip-native-shap  # saute mlflow.shap.log_explanation (plus rapide)
+Étapes :
+ 1. chargement / découpage stratifié du German Credit Dataset ;
+ 2. validation croisée 5 plis et choix du seuil minimisant le coût métier (FN = 5, FP = 1) ;
+ 3. entraînement final et évaluation sur le jeu de test ;
+ 4. explications SHAP (TreeExplainer) : globale (summary/bar), locale (waterfall), dépendances ;
+ 5. MLflow : paramètres, métriques, dataset, artefacts SHAP, explication `mlflow.shap`,
+    modèle pyfunc « modèle + explainer », enregistrement au Registry, tags SHAP sur la
+    version et alias `champion` si le quality gate est franchi ;
+ 6. export local (artifacts/) utilisé par l'API et par le monitoring.
 
-Chaque version de modèle consigne automatiquement :
-- les métriques de performance + le seuil de décision optimisé (coût 5:1) ;
-- l'importance SHAP globale (métriques `shap_importance.<feature>` + CSV) ;
-- les figures SHAP (beeswarm, barres, dépendances, waterfall) ;
-- l'explication native MLflow (`mlflow.shap.log_explanation`) ;
-- le modèle pyfunc qui embarque pipeline + TreeExplainer + référence SHAP.
+Usage : python train.py [--n-estimators 300 --max-depth 3 --learning-rate 0.05] [--no-register]
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import tempfile
+import warnings
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
-import joblib
-import mlflow
-import numpy as np
-import pandas as pd
-from mlflow.models import infer_signature
-from mlflow.tracking import MlflowClient
-from sklearn.metrics import (
+os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
+
+import joblib  # noqa: E402
+import matplotlib  # noqa: E402
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import mlflow  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+import shap  # noqa: E402
+from mlflow.models import infer_signature  # noqa: E402
+from mlflow.tracking import MlflowClient  # noqa: E402
+from sklearn.base import clone  # noqa: E402
+from sklearn.metrics import (  # noqa: E402
     accuracy_score,
-    average_precision_score,
+    brier_score_loss,
     f1_score,
     precision_score,
     recall_score,
     roc_auc_score,
 )
-from sklearn.model_selection import StratifiedKFold, cross_val_predict
+from sklearn.model_selection import StratifiedKFold  # noqa: E402
 
-from credit_xai import config, plots
-from credit_xai.data import load_data, split_data
-from credit_xai.model import DEFAULT_PARAMS, CreditRiskModel, build_pipeline
-from credit_xai.pyfunc import CreditRiskPyfunc
+from credit_xai import config  # noqa: E402
+from credit_xai.data import category_levels, load_dataset, split_dataset  # noqa: E402
+from credit_xai.explain import (  # noqa: E402
+    ExplainableCreditModel,
+    additivity_error,
+    global_importance,
+    template_narrative,
+)
+from credit_xai.model import CreditRiskPyfunc, build_pipeline  # noqa: E402
+
+warnings.filterwarnings("ignore", category=UserWarning)
+warnings.filterwarnings("ignore", category=FutureWarning)
+
+PIP_REQUIREMENTS = [
+    f"mlflow=={mlflow.__version__}",
+    f"shap=={shap.__version__}",
+    f"xgboost=={__import__('xgboost').__version__}",
+    f"scikit-learn=={__import__('sklearn').__version__}",
+    f"pandas=={pd.__version__}",
+    f"numpy=={np.__version__}",
+    f"joblib=={joblib.__version__}",
+]
 
 
-def choose_threshold(y_true, proba) -> tuple[float, float]:
-    """Seuil minimisant le coût métier moyen (FN coûte 5x plus que FP)."""
-    grid = np.linspace(0.05, 0.95, 91)
-    costs = []
-    y = np.asarray(y_true)
-    for t in grid:
-        pred = proba >= t
-        fn = np.sum((pred == 0) & (y == 1))
-        fp = np.sum((pred == 1) & (y == 0))
-        costs.append((config.COST_FN * fn + config.COST_FP * fp) / len(y))
-    best = int(np.argmin(costs))
-    return float(grid[best]), float(costs[best])
+# ----------------------------------------------------------------- métriques
+def business_cost(y_true: np.ndarray, y_pred: np.ndarray) -> float:
+    """Coût moyen par dossier avec la matrice de coût du German Credit (FN = 5, FP = 1)."""
+    fn = np.sum((y_true == 1) & (y_pred == 0))
+    fp = np.sum((y_true == 0) & (y_pred == 1))
+    return float((config.COST_FALSE_NEGATIVE * fn + config.COST_FALSE_POSITIVE * fp) / len(y_true))
 
 
-def evaluate(y_true, proba, threshold) -> dict:
-    pred = (proba >= threshold).astype(int)
-    y = np.asarray(y_true)
-    fn = int(np.sum((pred == 0) & (y == 1)))
-    fp = int(np.sum((pred == 1) & (y == 0)))
+def optimal_threshold(y_true: np.ndarray, proba: np.ndarray) -> float:
+    """Seuil de décision minimisant le coût métier (calculé sur des prédictions out-of-fold)."""
+    grid = np.round(np.arange(0.05, 0.951, 0.01), 2)
+    costs = [business_cost(y_true, (proba >= t).astype(int)) for t in grid]
+    return float(grid[int(np.argmin(costs))])
+
+
+def evaluate(y_true: np.ndarray, proba: np.ndarray, threshold: float) -> dict[str, float]:
+    y_pred = (proba >= threshold).astype(int)
     return {
-        "roc_auc": roc_auc_score(y, proba),
-        "pr_auc": average_precision_score(y, proba),
-        "accuracy": accuracy_score(y, pred),
-        "precision": precision_score(y, pred, zero_division=0),
-        "recall": recall_score(y, pred),
-        "f1": f1_score(y, pred),
-        "business_cost_per_applicant": (config.COST_FN * fn + config.COST_FP * fp) / len(y),
+        "roc_auc": roc_auc_score(y_true, proba),
+        "accuracy": accuracy_score(y_true, y_pred),
+        "precision": precision_score(y_true, y_pred, zero_division=0),
+        "recall": recall_score(y_true, y_pred),
+        "f1": f1_score(y_true, y_pred),
+        "brier": brier_score_loss(y_true, proba),
+        "business_cost": business_cost(y_true, y_pred),
     }
 
 
-def additivity_error(model: CreditRiskModel, X: pd.DataFrame, shap_df: pd.DataFrame) -> float:
-    """|base + Σ SHAP − logit(p)| max : vérifie la propriété d'efficience de SHAP."""
-    p = np.clip(model.predict_proba(X), 1e-9, 1 - 1e-9)
-    logit = np.log(p / (1 - p))
-    recon = model.expected_value + shap_df.sum(axis=1).values
-    return float(np.max(np.abs(recon - logit)))
+def cross_validate(params: dict, X: pd.DataFrame, y: pd.Series, n_splits: int = 5):
+    """Prédictions out-of-fold et AUC par pli."""
+    oof = np.zeros(len(X))
+    aucs = []
+    folds = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=config.RANDOM_STATE)
+    for train_idx, val_idx in folds.split(X, y):
+        pipe = clone(build_pipeline(params))
+        pipe.fit(X.iloc[train_idx], y.iloc[train_idx])
+        oof[val_idx] = pipe.predict_proba(X.iloc[val_idx])[:, 1]
+        aucs.append(roc_auc_score(y.iloc[val_idx], oof[val_idx]))
+    return oof, np.array(aucs)
 
 
-def build_reference(X: pd.DataFrame, shap_df: pd.DataFrame, proba) -> pd.DataFrame:
-    ref = X.reset_index(drop=True).copy()
-    for c in shap_df.columns:
-        ref[config.SHAP_PREFIX + c] = shap_df[c].values
-    ref[config.PROBA_COL] = np.asarray(proba)
-    return ref
-
-
-def train(params: dict | None = None):
-    """Entraîne et renvoie tout ce qu'il faut pour logger (utilisable sans MLflow)."""
-    df = load_data()
-    X_train, X_test, y_train, y_test = split_data(df)
-
-    # 1) Seuil de décision choisi sur prédictions out-of-fold (pas de fuite du test)
-    cv = StratifiedKFold(5, shuffle=True, random_state=config.RANDOM_STATE)
-    oof = cross_val_predict(build_pipeline(params), X_train, y_train, cv=cv, method="predict_proba")[:, 1]
-    threshold, oof_cost = choose_threshold(y_train, oof)
-
-    # 2) Modèle final
-    pipeline = build_pipeline(params).fit(X_train, y_train)
-    model = CreditRiskModel(pipeline=pipeline, threshold=threshold)
-
-    proba_test = model.predict_proba(X_test)
-    metrics = evaluate(y_test, proba_test, threshold)
-    metrics["cv_oof_roc_auc"] = roc_auc_score(y_train, oof)
-    metrics["cv_oof_business_cost"] = oof_cost
-
-    # 3) SHAP sur le jeu de test (explication globale + référence de monitoring)
-    shap_test = model.shap_values(X_test)
-    metrics["shap_additivity_max_error"] = additivity_error(model, X_test, shap_test)
-    importance = model.global_importance(X_test)
-
-    return {
-        "model": model, "X_train": X_train, "X_test": X_test, "y_test": y_test,
-        "proba_test": proba_test, "shap_test": shap_test, "importance": importance,
-        "metrics": metrics, "threshold": threshold,
-    }
-
-
-def save_local_artifacts(res: dict, out_dir: Path) -> dict[str, Path]:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    model: CreditRiskModel = res["model"]
-    paths = {
-        "pipeline": out_dir / "pipeline.joblib",
-        "explainer": out_dir / "explainer.joblib",
-        "metadata": out_dir / "metadata.json",
-        "reference": out_dir / "reference_shap.parquet",
-    }
-    joblib.dump(model.pipeline, paths["pipeline"])
-    joblib.dump(model.explainer, paths["explainer"])
-    metadata = {
-        "threshold": res["threshold"],
-        "base_value": model.expected_value,
-        "features": config.FEATURES,
-        "excluded_sensitive_features": config.SENSITIVE_FEATURES,
-        "global_importance": res["importance"].round(6).to_dict(),
-        "metrics": {k: round(float(v), 6) for k, v in res["metrics"].items()},
-    }
-    paths["metadata"].write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
-    build_reference(res["X_test"], res["shap_test"], res["proba_test"]).to_parquet(paths["reference"])
-    return paths
-
-
-def make_figures(res: dict, fig_dir: Path) -> list[Path]:
-    model: CreditRiskModel = res["model"]
-    X_test, shap_test, importance = res["X_test"], res["shap_test"], res["importance"]
+# ------------------------------------------------------------------- figures
+def make_shap_figures(
+    model: ExplainableCreditModel, X_test: pd.DataFrame, y_test: pd.Series, shap_values: np.ndarray, out: Path
+) -> dict[str, Any]:
+    """Explication globale (beeswarm + bar), locale (waterfall) et dépendances top-3."""
+    out.mkdir(parents=True, exist_ok=True)
     X_enc = model.transform(X_test)
-    figs = [
-        plots.summary_beeswarm(shap_test, X_enc, fig_dir / "shap_summary_beeswarm.png"),
-        plots.importance_bar(importance, fig_dir / "shap_importance_bar.png"),
-    ]
-    for f in importance.index[:3]:
-        figs.append(plots.dependence(f, shap_test, X_enc, fig_dir / f"shap_dependence_{f}.png"))
-    # explication locale : demandeur au risque le plus élevé du jeu de test
-    i = int(np.argmax(res["proba_test"]))
-    figs.append(plots.waterfall(shap_test.iloc[i], X_test.iloc[i], model.expected_value,
-                                fig_dir / "shap_waterfall_example.png"))
-    return figs
-
-
-def log_native_shap(model: CreditRiskModel, X_test: pd.DataFrame, n: int = 40) -> None:
-    """Logging SHAP natif MLflow en une ligne (KernelExplainer, sur un échantillon)."""
-    X_enc = model.transform(X_test).iloc[:n]
-    clf = model.pipeline.named_steps["clf"]
-
-    def predict_fn(arr):
-        return clf.predict_proba(pd.DataFrame(arr, columns=config.FEATURES))[:, 1]
-
-    mlflow.shap.log_explanation(predict_fn, X_enc)
-
-
-def log_pyfunc(paths: dict[str, Path], X_test: pd.DataFrame, res: dict):
-    example = X_test.iloc[:3]
-    sig_out = CreditRiskPyfunc()
-    sig_out.model, sig_out.metadata = res["model"], {}
-    output = sig_out.predict(None, example)
-    signature = infer_signature(example, output)
-    kwargs = dict(
-        python_model=CreditRiskPyfunc(),
-        artifacts={k: str(v) for k, v in paths.items()},
-        code_paths=[str(config.ROOT / "credit_xai")],
-        signature=signature,
-        input_example=example,
-        pip_requirements=str(config.ROOT / "requirements.txt"),
+    names = model.feature_names
+    explanation = shap.Explanation(
+        values=shap_values, base_values=np.full(len(X_enc), model.base_value), data=X_enc.values, feature_names=names
     )
-    try:
-        return mlflow.pyfunc.log_model(name="model", **kwargs)  # MLflow >= 3
-    except TypeError:
-        return mlflow.pyfunc.log_model(artifact_path="model", **kwargs)
+
+    plt.figure()
+    shap.plots.beeswarm(explanation, max_display=15, show=False)
+    plt.title("SHAP – explication globale (jeu de test, log-odds de défaut)")
+    plt.tight_layout()
+    plt.savefig(out / "shap_summary_beeswarm.png", dpi=130, bbox_inches="tight")
+    plt.close("all")
+
+    plt.figure()
+    shap.plots.bar(explanation, max_display=15, show=False)
+    plt.title("Importance globale : moyenne des |SHAP|")
+    plt.tight_layout()
+    plt.savefig(out / "shap_importance_bar.png", dpi=130, bbox_inches="tight")
+    plt.close("all")
+
+    # Exemple local : le vrai défaut le plus risqué du jeu de test + un bon payeur sûr.
+    proba = model.predict_proba(X_test)
+    defaults = np.where(y_test.values == 1)[0]
+    idx_risky = int(defaults[np.argmax(proba[defaults])])
+    goods = np.where(y_test.values == 0)[0]
+    idx_safe = int(goods[np.argmin(proba[goods])])
+    raw_values = X_test[names].values  # valeurs d'origine (modalités lisibles)
+    for tag, idx in (("risky", idx_risky), ("safe", idx_safe)):
+        local = shap.Explanation(
+            values=shap_values[idx], base_values=model.base_value, data=raw_values[idx], feature_names=names
+        )
+        plt.figure()
+        shap.plots.waterfall(local, max_display=10, show=False)
+        plt.title(f"Explication locale – client test #{X_test.index[idx]} – P(défaut) = {proba[idx]:.1%}")
+        plt.tight_layout()
+        plt.savefig(out / f"shap_waterfall_{tag}.png", dpi=130, bbox_inches="tight")
+        plt.close("all")
+
+    importance = global_importance(shap_values, names)
+    for feature in importance["feature"].head(3):
+        plt.figure()
+        shap.plots.scatter(explanation[:, feature], show=False)
+        plt.title(f"Dépendance SHAP : {feature}")
+        plt.tight_layout()
+        plt.savefig(out / f"shap_dependence_{feature}.png", dpi=110, bbox_inches="tight")
+        plt.close("all")
+
+    return {"local_examples": {"risky": X_test.index[idx_risky], "safe": X_test.index[idx_safe]}}
 
 
-def save_local_pyfunc(paths: dict[str, Path]) -> None:
-    if config.LOCAL_MODEL_DIR.exists():
-        shutil.rmtree(config.LOCAL_MODEL_DIR)
-    mlflow.pyfunc.save_model(
-        path=str(config.LOCAL_MODEL_DIR),
-        python_model=CreditRiskPyfunc(),
-        artifacts={k: str(v) for k, v in paths.items()},
-        code_paths=[str(config.ROOT / "credit_xai")],
-        pip_requirements=str(config.ROOT / "requirements.txt"),
+# ------------------------------------------------------------- entraînement
+def run_training(
+    params: dict[str, Any] | None = None,
+    tracking_uri: str | None = None,
+    artifacts_dir: Path | None = None,
+    register: bool = True,
+    log_kernel_explanation: bool = True,
+    figures_dir: Path | None = None,
+) -> dict[str, Any]:
+    params = {**config.DEFAULT_PARAMS, **(params or {})}
+    artifacts_dir = Path(artifacts_dir or config.ARTIFACTS_DIR)
+    mlflow.set_tracking_uri(tracking_uri or config.MLFLOW_TRACKING_URI)
+    mlflow.set_experiment(config.EXPERIMENT_NAME)
+
+    X, y = load_dataset()
+    X_train, X_test, y_train, y_test = split_dataset(X, y)
+
+    oof, cv_aucs = cross_validate(params, X_train, y_train)
+    threshold = optimal_threshold(y_train.values, oof)
+
+    pipeline = build_pipeline(params).fit(X_train, y_train)
+    model = ExplainableCreditModel(pipeline, threshold)
+    proba_test = model.predict_proba(X_test)
+    metrics = {f"test_{k}": float(v) for k, v in evaluate(y_test.values, proba_test, threshold).items()}
+    metrics.update({"cv_auc_mean": float(cv_aucs.mean()), "cv_auc_std": float(cv_aucs.std())})
+
+    # --- SHAP ---------------------------------------------------------------
+    shap_test = model.shap_values(X_test)
+    metrics["shap_additivity_max_error"] = additivity_error(model, X_test)
+    importance = global_importance(shap_test, model.feature_names)
+    top_features = importance["feature"].head(5).tolist()
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        shap_dir = tmp / "shap"
+        examples = make_shap_figures(model, X_test, y_test, shap_test, shap_dir)
+        importance.to_csv(shap_dir / "global_importance.csv", index=False)
+        shap_df = pd.DataFrame(shap_test, columns=model.feature_names, index=X_test.index)
+        shap_df.to_parquet(shap_dir / "reference_shap_values.parquet")
+        X_test.to_parquet(shap_dir / "reference_features.parquet")
+
+        sample_expl = model.explain(X_test.loc[list(examples["local_examples"].values())])
+        for res in sample_expl:
+            res["narrative"] = template_narrative(res)
+        with open(shap_dir / "local_explanations_examples.json", "w", encoding="utf-8") as fh:
+            json.dump(sample_expl, fh, ensure_ascii=False, indent=2)
+
+        metadata = {
+            "model_name": config.REGISTERED_MODEL_NAME,
+            "trained_at": datetime.now().isoformat(timespec="seconds"),
+            "threshold": threshold,
+            "base_value": model.base_value,
+            "feature_names": model.feature_names,
+            "categories": category_levels(X),
+            "metrics": metrics,
+            "params": {k: v for k, v in params.items()},
+            "global_importance": importance[["feature", "mean_abs_shap", "mean_shap", "rank"]].to_dict("records"),
+        }
+        model_files = tmp / "model_files"
+        model_files.mkdir()
+        joblib.dump(pipeline, model_files / "pipeline.joblib")
+        joblib.dump(model.explainer, model_files / "explainer.joblib")
+        with open(model_files / "metadata.json", "w", encoding="utf-8") as fh:
+            json.dump(metadata, fh, ensure_ascii=False, indent=2, default=float)
+        pyfunc_artifacts = {
+            "pipeline": str(model_files / "pipeline.joblib"),
+            "explainer": str(model_files / "explainer.joblib"),
+            "metadata": str(model_files / "metadata.json"),
+        }
+
+        # --- MLflow -----------------------------------------------------------
+        run_name = f"xgb-shap-{datetime.now():%Y%m%d-%H%M%S}"
+        with mlflow.start_run(run_name=run_name) as run:
+            mlflow.set_tags(
+                {
+                    "model_family": "xgboost",
+                    "explainer": "shap.TreeExplainer",
+                    "shap_output_space": "log-odds",
+                    "dataset": "German Credit (UCI / OpenML credit-g)",
+                    "shap.top_features": ",".join(top_features),
+                }
+            )
+            mlflow.log_params(
+                {**params, "decision_threshold": threshold, "n_train": len(X_train), "n_test": len(X_test)}
+            )
+            train_df = X_train.assign(default=y_train.values)
+            mlflow.log_input(
+                mlflow.data.from_pandas(
+                    train_df, source=str(config.DATA_PATH), name="german_credit_train", targets="default"
+                ),
+                context="training",
+            )
+            mlflow.log_metrics(metrics)
+            # Importance SHAP de chaque variable en métrique => comparable entre runs dans l'UI.
+            mlflow.log_metrics({f"shap_mean_abs.{r.feature}": float(r.mean_abs_shap) for r in importance.itertuples()})
+            mlflow.log_artifacts(str(shap_dir), artifact_path="shap")
+
+            if log_kernel_explanation:
+                # Explication « en une ligne » via mlflow.shap (KernelExplainer, espace probabilité) :
+                # contrôle croisé, indépendant du modèle, de l'explication TreeExplainer.
+                X_enc = model.transform(X_test.iloc[:25])
+                cols = list(X_enc.columns)
+                clf = pipeline.named_steps["model"]
+                mlflow.shap.log_explanation(lambda arr: clf.predict_proba(pd.DataFrame(arr, columns=cols))[:, 1], X_enc)
+
+            input_example = X_test.head(3)
+            signature = infer_signature(input_example, _pyfunc_output(model, input_example))
+            model_info = mlflow.pyfunc.log_model(
+                name="model",
+                python_model=CreditRiskPyfunc(),
+                artifacts=pyfunc_artifacts,
+                code_paths=[str(config.ROOT / "credit_xai")],
+                signature=signature,
+                input_example=input_example,
+                pip_requirements=PIP_REQUIREMENTS,
+                registered_model_name=config.REGISTERED_MODEL_NAME if register else None,
+            )
+
+            version = None
+            if register:
+                version = _annotate_model_version(model_info, metrics, importance, threshold, run.info.run_id)
+
+        # --- Export local (API / Docker / monitoring) ---------------------------
+        local_model_dir = artifacts_dir / "model"
+        if local_model_dir.exists():
+            shutil.rmtree(local_model_dir)
+        artifacts_dir.mkdir(parents=True, exist_ok=True)
+        mlflow.pyfunc.save_model(
+            path=str(local_model_dir),
+            python_model=CreditRiskPyfunc(),
+            artifacts=pyfunc_artifacts,
+            code_paths=[str(config.ROOT / "credit_xai")],
+            signature=signature,
+            input_example=input_example,
+            pip_requirements=PIP_REQUIREMENTS,
+        )
+        reference_dir = artifacts_dir / "reference"
+        reference_dir.mkdir(exist_ok=True)
+        for name in ("reference_shap_values.parquet", "reference_features.parquet", "global_importance.csv"):
+            shutil.copy(shap_dir / name, reference_dir / name)
+        if figures_dir is not None:
+            figures_dir.mkdir(parents=True, exist_ok=True)
+            for png in shap_dir.glob("*.png"):
+                shutil.copy(png, figures_dir / png.name)
+            shutil.copy(
+                shap_dir / "local_explanations_examples.json", figures_dir.parent / "local_explanations_examples.json"
+            )
+
+    summary = {
+        "run_id": run.info.run_id,
+        "model_uri": model_info.model_uri,
+        "registered_version": version,
+        "threshold": threshold,
+        "metrics": metrics,
+        "top_features": top_features,
+        "local_model_path": str(local_model_dir),
+    }
+    with open(artifacts_dir / "training_summary.json", "w", encoding="utf-8") as fh:
+        json.dump(summary, fh, ensure_ascii=False, indent=2, default=str)
+    return summary
+
+
+def _pyfunc_output(model: ExplainableCreditModel, X: pd.DataFrame) -> pd.DataFrame:
+    """Sortie de référence du pyfunc, pour inférer la signature MLflow."""
+    wrapper = CreditRiskPyfunc()
+    wrapper.model = model
+    return wrapper.predict(None, X)
+
+
+def _annotate_model_version(model_info, metrics, importance: pd.DataFrame, threshold: float, run_id: str) -> str:
+    """Consigne l'explication globale sur la version du Registry et gère l'alias champion."""
+    client = MlflowClient()
+    version = str(model_info.registered_model_version)
+    name = config.REGISTERED_MODEL_NAME
+    top = importance.head(5)
+    table = "\n".join(f"| {r.rank} | `{r.feature}` | {r.label} | {r.mean_abs_shap:.4f} |" for r in top.itertuples())
+    description = (
+        f"XGBoost + SHAP TreeExplainer (run `{run_id}`).\n\n"
+        f"AUC test = {metrics['test_roc_auc']:.3f}, seuil métier = {threshold:.2f}.\n\n"
+        "**Explication globale (top-5 mean |SHAP|, log-odds)**\n\n"
+        "| Rang | Variable | Libellé | mean abs SHAP |\n|---|---|---|---|\n" + table
     )
+    client.update_model_version(name, version, description=description)
+    tags = {
+        "shap.top_features": ",".join(top["feature"]),
+        "shap.top1": top.iloc[0]["feature"],
+        "shap.additivity_max_error": f"{metrics['shap_additivity_max_error']:.2e}",
+        "test_roc_auc": f"{metrics['test_roc_auc']:.4f}",
+        "decision_threshold": f"{threshold:.2f}",
+    }
+    passed = metrics["test_roc_auc"] >= config.MIN_TEST_AUC and metrics["shap_additivity_max_error"] < 1e-3
+    tags["validation_status"] = "passed" if passed else "failed"
+    for key, value in tags.items():
+        client.set_model_version_tag(name, version, key, value)
+    if passed:
+        client.set_registered_model_alias(name, config.CHAMPION_ALIAS, version)
+    return version
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--n-estimators", type=int, default=config.DEFAULT_PARAMS["n_estimators"])
+    parser.add_argument("--max-depth", type=int, default=config.DEFAULT_PARAMS["max_depth"])
+    parser.add_argument("--learning-rate", type=float, default=config.DEFAULT_PARAMS["learning_rate"])
+    parser.add_argument("--no-register", action="store_true", help="ne pas enregistrer au Model Registry")
+    parser.add_argument(
+        "--skip-kernel-explanation", action="store_true", help="ne pas appeler mlflow.shap.log_explanation"
+    )
+    return parser.parse_args()
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--no-register", action="store_true", help="ne pas utiliser le Model Registry")
-    parser.add_argument("--skip-native-shap", action="store_true")
-    parser.add_argument("--n-estimators", type=int, default=DEFAULT_PARAMS["n_estimators"])
-    parser.add_argument("--max-depth", type=int, default=DEFAULT_PARAMS["max_depth"])
-    parser.add_argument("--learning-rate", type=float, default=DEFAULT_PARAMS["learning_rate"])
-    args = parser.parse_args()
-
-    params = {"n_estimators": args.n_estimators, "max_depth": args.max_depth,
-              "learning_rate": args.learning_rate}
-
-    mlflow.set_tracking_uri(config.MLFLOW_TRACKING_URI)
-    mlflow.set_experiment(config.EXPERIMENT_NAME)
-
-    res = train(params)
-    m = res["metrics"]
-    print(f"ROC AUC test = {m['roc_auc']:.3f} | seuil = {res['threshold']:.2f} | "
-          f"coût/demandeur = {m['business_cost_per_applicant']:.3f} | "
-          f"erreur additivité SHAP = {m['shap_additivity_max_error']:.2e}")
-    print("Top-5 SHAP :", ", ".join(res["importance"].index[:5]))
-
-    with mlflow.start_run(run_name="xgboost-shap") as run:
-        mlflow.log_params({**DEFAULT_PARAMS, **params, "threshold": round(res["threshold"], 4),
-                           "encoding": "ordinal", "explainer": "shap.TreeExplainer",
-                           "excluded_features": ",".join(config.SENSITIVE_FEATURES),
-                           "n_train": len(res["X_train"]), "n_test": len(res["X_test"])})
-        mlflow.log_metrics(m)
-        mlflow.log_metrics({f"shap_importance.{k}": float(v) for k, v in res["importance"].items()})
-        mlflow.set_tags({"model_family": "xgboost", "xai": "shap",
-                         "top3_features": ",".join(res["importance"].index[:3])})
-
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            paths = save_local_artifacts(res, tmp / "model_artifacts")
-            fig_dir = tmp / "figures"
-            make_figures(res, fig_dir)
-            res["importance"].rename("mean_abs_shap").to_csv(tmp / "global_importance.csv")
-            mlflow.log_artifacts(str(fig_dir), "explanations/figures")
-            mlflow.log_artifact(str(tmp / "global_importance.csv"), "explanations")
-            mlflow.log_artifact(str(paths["reference"]), "explanations")
-
-            if not args.skip_native_shap:
-                try:
-                    log_native_shap(res["model"], res["X_test"])
-                except Exception as exc:  # noqa: BLE001
-                    print(f"[warn] mlflow.shap.log_explanation a échoué : {exc}")
-
-            model_info = log_pyfunc(paths, res["X_test"], res)
-
-            # copies locales (servies par l'API si le registry est indisponible / Docker)
-            local = save_local_artifacts(res, config.ARTIFACTS_DIR / "model_artifacts")
-            save_local_pyfunc(local)
-            shutil.copytree(fig_dir, config.REPORTS_DIR / "figures", dirs_exist_ok=True)
-
-        if not args.no_register:
-            mv = mlflow.register_model(model_info.model_uri, config.REGISTERED_MODEL_NAME)
-            client = MlflowClient()
-            client.set_registered_model_alias(config.REGISTERED_MODEL_NAME, config.CHAMPION_ALIAS, mv.version)
-            client.set_model_version_tag(config.REGISTERED_MODEL_NAME, mv.version, "top3_shap",
-                                         ",".join(res["importance"].index[:3]))
-            client.set_model_version_tag(config.REGISTERED_MODEL_NAME, mv.version, "roc_auc",
-                                         f"{m['roc_auc']:.4f}")
-            print(f"Modèle enregistré : {config.REGISTERED_MODEL_NAME} v{mv.version} "
-                  f"(alias @{config.CHAMPION_ALIAS})")
-
-        print(f"Run MLflow : {run.info.run_id}")
+    args = parse_args()
+    summary = run_training(
+        params={"n_estimators": args.n_estimators, "max_depth": args.max_depth, "learning_rate": args.learning_rate},
+        register=not args.no_register,
+        log_kernel_explanation=not args.skip_kernel_explanation,
+        figures_dir=config.FIGURES_DIR,
+    )
+    m = summary["metrics"]
+    print("=" * 70)
+    print(f"Run MLflow           : {summary['run_id']}")
+    print(f"Version au Registry  : {config.REGISTERED_MODEL_NAME} v{summary['registered_version']}")
+    print(f"AUC CV (5 plis)      : {m['cv_auc_mean']:.3f} ± {m['cv_auc_std']:.3f}")
+    print(f"AUC test             : {m['test_roc_auc']:.3f} | F1 {m['test_f1']:.3f} | rappel {m['test_recall']:.3f}")
+    print(f"Seuil métier         : {summary['threshold']:.2f} | coût moyen {m['test_business_cost']:.3f}")
+    print(f"Additivité SHAP      : erreur max {m['shap_additivity_max_error']:.2e}")
+    print(f"Top features SHAP    : {', '.join(summary['top_features'])}")
+    print(f"Modèle local         : {summary['local_model_path']}")
+    print("=" * 70)
 
 
 if __name__ == "__main__":

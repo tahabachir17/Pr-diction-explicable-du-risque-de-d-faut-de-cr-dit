@@ -1,0 +1,114 @@
+[
+  {
+    "probability_default": 0.9239164590835571,
+    "prediction": 1,
+    "threshold": 0.13,
+    "base_value": -0.8430269360542297,
+    "base_probability": 0.30089765951259406,
+    "shap_values": {
+      "checking_status": 0.650628387928009,
+      "credit_history": 0.11449168622493744,
+      "purpose": -0.001046578399837017,
+      "savings_status": 0.3004629611968994,
+      "employment": 0.25220322608947754,
+      "personal_status": 0.27055519819259644,
+      "other_parties": 0.00016030350525397807,
+      "property_magnitude": -0.08470754325389862,
+      "other_payment_plans": -0.0942234992980957,
+      "housing": 0.29343098402023315,
+      "job": 0.012816528789699078,
+      "own_telephone": -0.009449093602597713,
+      "foreign_worker": 0.010560628958046436,
+      "duration": 0.8695131540298462,
+      "credit_amount": 0.44733113050460815,
+      "installment_commitment": 0.171146959066391,
+      "residence_since": 0.05563536658883095,
+      "age": 0.13576431572437286,
+      "existing_credits": -0.026941653341054916,
+      "num_dependents": -0.02851393073797226
+    },
+    "top_factors": [
+      {
+        "rank": 1,
+        "feature": "duration",
+        "label": "Durée du crédit (mois)",
+        "value": 48,
+        "shap_value": 0.869513,
+        "direction": "increases_risk"
+      },
+      {
+        "rank": 2,
+        "feature": "checking_status",
+        "label": "Solde du compte courant",
+        "value": "<0",
+        "shap_value": 0.650628,
+        "direction": "increases_risk"
+      },
+      {
+        "rank": 3,
+        "feature": "credit_amount",
+        "label": "Montant du crédit",
+        "value": 4308,
+        "shap_value": 0.447331,
+        "direction": "increases_risk"
+      }
+    ],
+    "narrative": "Probabilité de défaut estimée : 92.4% (seuil de décision 13%, moyenne du portefeuille 30.1%) → risque élevé de défaut (dossier à refuser ou à revoir). Principaux facteurs : « Durée du crédit (mois) = 48 » augmente le risque (contribution SHAP +0.870) ; « Solde du compte courant = <0 » augmente le risque (contribution SHAP +0.651) ; « Montant du crédit = 4308 » augmente le risque (contribution SHAP +0.447)."
+  },
+  {
+    "probability_default": 0.006328250281512737,
+    "prediction": 0,
+    "threshold": 0.13,
+    "base_value": -0.8430269360542297,
+    "base_probability": 0.30089765951259406,
+    "shap_values": {
+      "checking_status": -1.0769498348236084,
+      "credit_history": -0.5021204948425293,
+      "purpose": -1.1478304862976074,
+      "savings_status": 0.2270190715789795,
+      "employment": 0.01320685911923647,
+      "personal_status": -0.2142435908317566,
+      "other_parties": -0.011187467724084854,
+      "property_magnitude": -0.09976612031459808,
+      "other_payment_plans": -0.14068199694156647,
+      "housing": -0.10525056719779968,
+      "job": -0.10565468668937683,
+      "own_telephone": -0.08797020465135574,
+      "foreign_worker": 0.009873811155557632,
+      "duration": 0.1323358714580536,
+      "credit_amount": -0.45245465636253357,
+      "installment_commitment": -0.25000542402267456,
+      "residence_since": -0.02102542482316494,
+      "age": -0.30319321155548096,
+      "existing_credits": -0.0451228991150856,
+      "num_dependents": -0.03233560919761658
+    },
+    "top_factors": [
+      {
+        "rank": 1,
+        "feature": "purpose",
+        "label": "Objet du crédit",
+        "value": "used car",
+        "shap_value": -1.14783,
+        "direction": "decreases_risk"
+      },
+      {
+        "rank": 2,
+        "feature": "checking_status",
+        "label": "Solde du compte courant",
+        "value": "no checking",
+        "shap_value": -1.07695,
+        "direction": "decreases_risk"
+      },
+      {
+        "rank": 3,
+        "feature": "credit_history",
+        "label": "Historique de crédit",
+        "value": "critical/other existing credit",
+        "shap_value": -0.50212,
+        "direction": "decreases_risk"
+      }
+    ],
+    "narrative": "Probabilité de défaut estimée : 0.6% (seuil de décision 13%, moyenne du portefeuille 30.1%) → risque acceptable (dossier favorable). Principaux facteurs : « Objet du crédit = used car » réduit le risque (contribution SHAP -1.148) ; « Solde du compte courant = no checking » réduit le risque (contribution SHAP -1.077) ; « Historique de crédit = critical/other existing credit » réduit le risque (contribution SHAP -0.502)."
+  }
+]

@@ -1,8 +1,8 @@
-"""Chargement et préparation du German Credit Dataset."""
+"""Chargement et découpage du German Credit Dataset."""
 
 from __future__ import annotations
 
-import urllib.request
+from pathlib import Path
 
 import pandas as pd
 from sklearn.model_selection import train_test_split
@@ -10,32 +10,36 @@ from sklearn.model_selection import train_test_split
 from credit_xai import config
 
 
-def _download_raw() -> None:
-    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    urllib.request.urlretrieve(config.UCI_URL, config.RAW_DATA_PATH)  # noqa: S310
+def coerce_types(X: pd.DataFrame) -> pd.DataFrame:
+    """Impose des types stables (str pour les catégories, float pour les numériques)."""
+    X = X.copy()
+    for col in config.CATEGORICAL_FEATURES:
+        X[col] = X[col].astype(str)
+    for col in config.NUMERICAL_FEATURES:
+        X[col] = X[col].astype(float)
+    return X[config.CATEGORICAL_FEATURES + config.NUMERICAL_FEATURES]
 
 
-def build_csv() -> pd.DataFrame:
-    """Décode le fichier UCI brut (codes Axx) en un CSV lisible."""
-    if not config.RAW_DATA_PATH.exists():
-        _download_raw()
-    df = pd.read_csv(config.RAW_DATA_PATH, sep=r"\s+", header=None, names=config.RAW_COLUMNS)
-    for col, mapping in config.CODEBOOK.items():
-        df[col] = df[col].map(mapping)
-    df[config.TARGET] = (df.pop("class") == 2).astype(int)
-    df.to_csv(config.CSV_DATA_PATH, index=False)
-    return df
+def load_dataset(path: Path | str = config.DATA_PATH) -> tuple[pd.DataFrame, pd.Series]:
+    """Retourne (X, y) avec y = 1 si le client est un mauvais payeur (défaut)."""
+    df = pd.read_csv(path)
+    missing = set(config.MODEL_FEATURES + [config.TARGET]) - set(df.columns)
+    if missing:
+        raise ValueError(f"Colonnes manquantes dans le dataset : {sorted(missing)}")
+    y = (df[config.TARGET] == config.POSITIVE_CLASS).astype(int).rename("default")
+    return coerce_types(df), y
 
 
-def load_data() -> pd.DataFrame:
-    if config.CSV_DATA_PATH.exists():
-        return pd.read_csv(config.CSV_DATA_PATH)
-    return build_csv()
+def split_dataset(
+    X: pd.DataFrame,
+    y: pd.Series,
+    test_size: float = config.TEST_SIZE,
+    random_state: int = config.RANDOM_STATE,
+):
+    """Découpage stratifié train/test."""
+    return train_test_split(X, y, test_size=test_size, stratify=y, random_state=random_state)
 
 
-def split_data(df: pd.DataFrame, test_size: float = 0.3):
-    X = df[config.FEATURES]
-    y = df[config.TARGET]
-    return train_test_split(
-        X, y, test_size=test_size, stratify=y, random_state=config.RANDOM_STATE
-    )
+def category_levels(X: pd.DataFrame) -> dict[str, list[str]]:
+    """Modalités observées de chaque variable catégorielle (utile pour l'API et les tests)."""
+    return {col: sorted(X[col].unique().tolist()) for col in config.CATEGORICAL_FEATURES}

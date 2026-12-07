@@ -1,15 +1,18 @@
+# Environnements
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
 .ipynb_checkpoints/
+.DS_Store
 
-# MLflow / artefacts générés (reproductibles via `python train.py`)
+# Sorties générées par train.py (reproductibles)
 mlruns/
 mlartifacts/
 mlflow.db
 artifacts/
-logs/
-monitoring/data/
+
+# Journaux de prédiction de l'API (les scénarios de démonstration sont conservés)
+monitoring/logs/predictions.jsonl
 .env

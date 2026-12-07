@@ -1,69 +1,82 @@
-"""Génère des lots de « production » pour démontrer la surveillance de dérive.
+"""Simule du trafic de production en appelant réellement l'API (/predict/batch).
 
-- `stable` : ré-échantillonnage du jeu de test (même distribution) ;
-- `drift`  : population dégradée (crédits plus longs et plus élevés, plus de
-  comptes à découvert, moins d'épargne) — scénario de type récession.
+Deux scénarios sont journalisés par l'API elle-même (entrées + valeurs SHAP) :
+  - stable  : nouveaux clients tirés de la même population (lignes d'entraînement) ;
+  - drifted : choc économique / nouveau segment de clientèle — davantage de comptes
+              débiteurs, d'épargne faible, de crédits plus longs et plus élevés,
+              de clients plus jeunes et de crédits « business ».
 
-Les lots sont scorés et expliqués par le modèle (valeurs SHAP incluses), au même
-format que le journal de l'API.
-
-Usage : python -m monitoring.simulate_production --scenario drift --n 500
+Usage : python -m monitoring.simulate_production [--n 400]
 """
 
 from __future__ import annotations
 
 import argparse
+import os
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from credit_xai import config
-from credit_xai.data import load_data, split_data
-from credit_xai.model import CreditRiskModel
+from credit_xai.data import load_dataset, split_dataset
+
+LOG_DIR = config.ROOT / "monitoring" / "logs"
 
 
-def make_batch(scenario: str, n: int, seed: int = 0) -> pd.DataFrame:
+def stable_batch(X_pool: pd.DataFrame, n: int, seed: int) -> pd.DataFrame:
+    return X_pool.sample(n=n, replace=True, random_state=seed).reset_index(drop=True)
+
+
+def drifted_batch(X_pool: pd.DataFrame, n: int, seed: int) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
-    _, X_test, _, _ = split_data(load_data())
-    X = X_test.sample(n=n, replace=True, random_state=seed).reset_index(drop=True)
-    if scenario == "stable":
-        return X
-    if scenario != "drift":
-        raise ValueError(scenario)
-    X["duration"] = np.clip((X["duration"] * rng.uniform(1.3, 1.9, n)).round(), 4, 72).astype(int)
-    X["credit_amount"] = (X["credit_amount"] * rng.uniform(1.4, 2.2, n)).round()
-    mask = rng.random(n) < 0.45
-    X.loc[mask, "checking_status"] = "<0"
-    mask = rng.random(n) < 0.40
-    X.loc[mask, "savings_status"] = "<100"
-    X["installment_commitment"] = np.clip(X["installment_commitment"] + rng.integers(0, 2, n), 1, 4)
+    X = X_pool.sample(n=n, replace=True, random_state=seed).reset_index(drop=True)
+
+    def pick(p: float) -> np.ndarray:
+        return rng.random(n) < p
+
+    X.loc[pick(0.55), "checking_status"] = "<0"
+    X.loc[pick(0.60), "savings_status"] = "<100"
+    longer = pick(0.50)
+    X.loc[longer, "duration"] = np.minimum(X.loc[longer, "duration"] + 12, 72)
+    bigger = pick(0.50)
+    X.loc[bigger, "credit_amount"] = (X.loc[bigger, "credit_amount"] * 1.8).round()
+    X.loc[pick(0.30), "purpose"] = "business"
+    younger = pick(0.50)
+    X.loc[younger, "age"] = np.maximum(X.loc[younger, "age"] - 8, 19)
     return X
 
 
-def score_batch(model: CreditRiskModel, X: pd.DataFrame) -> pd.DataFrame:
-    shap_df = model.shap_values(X)
-    out = X.copy()
-    for c in shap_df.columns:
-        out[config.SHAP_PREFIX + c] = shap_df[c].values
-    out[config.PROBA_COL] = model.predict_proba(X)
-    return out
+def send_through_api(X: pd.DataFrame, log_path: Path, chunk: int = 200) -> int:
+    """Envoie les demandes à l'API ; l'API journalise elle-même chaque prédiction."""
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log_path.unlink(missing_ok=True)
+    os.environ["PREDICTION_LOG_PATH"] = str(log_path)
+    os.environ.pop("DISABLE_PREDICTION_LOG", None)
+    from fastapi.testclient import TestClient
+
+    from app import app
+
+    records = X.astype(object).to_dict("records")
+    for rec in records:
+        for key in config.NUMERICAL_FEATURES:
+            rec[key] = int(rec[key]) if key != "credit_amount" else float(rec[key])
+    with TestClient(app) as client:
+        for start in range(0, len(records), chunk):
+            resp = client.post("/predict/batch", json={"applications": records[start : start + chunk]})
+            resp.raise_for_status()
+    return len(records)
 
 
 def main() -> None:
-    from credit_xai.pyfunc import load_credit_model
-
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--scenario", choices=["stable", "drift"], default="drift")
-    parser.add_argument("--n", type=int, default=500)
-    parser.add_argument("--model-uri", default=str(config.LOCAL_MODEL_DIR))
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--n", type=int, default=400, help="nombre de demandes par scénario")
     args = parser.parse_args()
-
-    model, _, _ = load_credit_model(args.model_uri)
-    batch = score_batch(model, make_batch(args.scenario, args.n))
-    out = config.ROOT / "monitoring" / "data" / f"production_{args.scenario}.parquet"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    batch.to_parquet(out)
-    print(f"{len(batch)} lignes -> {out}")
+    X, y = load_dataset()
+    X_train, _, _, _ = split_dataset(X, y)  # la référence SHAP = jeu de test → pool disjoint
+    for name, batch in (("stable", stable_batch(X_train, args.n, 1)), ("drifted", drifted_batch(X_train, args.n, 2))):
+        n = send_through_api(batch, LOG_DIR / f"{name}.jsonl")
+        print(f"[{name}] {n} prédictions servies et journalisées → monitoring/logs/{name}.jsonl")
 
 
 if __name__ == "__main__":
