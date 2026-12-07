@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install ruff
+      - run: ruff check .
+
+  test:
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Unit tests (PSI, explication, API)
+        run: pytest -q
+
+  validate-explanations:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Train model (SHAP + MLflow)
+        run: python train.py --skip-native-shap
+      - name: Validate explanations (additivité, reproductibilité, monitoring)
+        run: python scripts/validate_explanations.py
+      - name: Drift monitoring demo
+        run: |
+          python -m monitoring.simulate_production --scenario drift --n 500
+          python -m monitoring.run_monitoring --current monitoring/data/production_drift.parquet
+      - uses: actions/upload-artifact@v4
+        with:
+          name: explanation-reports
+          path: |
+            reports/
+            artifacts/model_artifacts/metadata.json
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: validate-explanations
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t credit-risk-xai .
+      - name: Smoke test
+        run: |
+          docker run -d -p 8000:8000 --name api credit-risk-xai
+          for i in $(seq 1 30); do curl -sf localhost:8000/health && break; sleep 2; done
+          curl -sf -X POST localhost:8000/predict -H 'Content-Type: application/json' \
+            -d '{"checking_status":"<0","duration":48,"credit_history":"existing paid","purpose":"radio/tv","credit_amount":5951,"savings_status":"<100","employment":"1<=X<4","installment_commitment":2,"other_parties":"none","residence_since":2,"property_magnitude":"real estate","age":22,"other_payment_plans":"none","housing":"own","existing_credits":1,"job":"skilled","num_dependents":1,"own_telephone":"none"}'

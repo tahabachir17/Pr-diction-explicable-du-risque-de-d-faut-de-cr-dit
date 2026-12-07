@@ -1,0 +1,22 @@
+[project]
+name = "credit-risk-xai"
+version = "1.0.0"
+description = "Prédiction explicable du risque de défaut de crédit (XGBoost + SHAP + MLflow + FastAPI)"
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["credit_xai", "monitoring"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning", "ignore::UserWarning"]

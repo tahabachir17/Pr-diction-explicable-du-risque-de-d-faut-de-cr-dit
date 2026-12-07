@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# MLflow / artefacts générés (reproductibles via `python train.py`)
+mlruns/
+mlartifacts/
+mlflow.db
+artifacts/
+logs/
+monitoring/data/
+.env
