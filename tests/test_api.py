@@ -31,6 +31,13 @@ def monkeypatch_module():
     mp.undo()
 
 
+def test_frontend_is_served(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/html")
+    assert "/predict" in r.text and "/monitoring/drift" in r.text
+
+
 def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200

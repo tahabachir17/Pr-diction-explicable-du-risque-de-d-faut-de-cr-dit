@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Risque de crédit explicable</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #16181d; --muted: #6b7280; --line: #e3e6ea;
+    --ink: #111827; --risk: #c62828; --risk-bg: #fdecec; --ok: #2e7d32; --ok-bg: #e8f5e9;
+    --warn: #b26a00; --warn-bg: #fff4e0; --accent: #1f2937;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--ink); color: #fff; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  header .meta { font-size: 12.5px; color: #c7cbd1; margin-left: auto; }
+  header .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; margin-right: 6px; }
+  header .dot.on { background: #4ade80; }
+  nav { display: flex; gap: 4px; padding: 0 24px; background: var(--card); border-bottom: 1px solid var(--line); overflow-x: auto; }
+  nav button { border: 0; background: none; padding: 13px 14px; font: inherit; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  nav button.active { color: var(--text); border-bottom-color: var(--ink); font-weight: 600; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 48px; }
+  .tab { display: none; } .tab.active { display: block; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  .card h2 { font-size: 15px; margin: 0 0 12px; }
+  .card h3 { font-size: 13.5px; margin: 18px 0 8px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 7px 12px; font: inherit; font-size: 13.5px; cursor: pointer; color: var(--text); }
+  .btn:hover { border-color: #b8bec6; }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); padding: 10px 16px; font-weight: 600; }
+  .btn.primary:disabled { opacity: .6; cursor: wait; }
+  form .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  @media (max-width: 520px) { form .fields { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 3px; }
+  select, input { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 14px; background: #fff; color: var(--text); }
+  select:focus, input:focus { outline: 2px solid #9ca3af; outline-offset: 0; }
+  .actions { display: flex; align-items: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+  .check { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text); margin: 0; }
+  .check input { width: auto; }
+  .empty { color: var(--muted); font-size: 14px; padding: 30px 0; text-align: center; }
+  .error { background: var(--risk-bg); color: var(--risk); border-radius: 7px; padding: 10px 12px; font-size: 13.5px; margin-top: 12px; }
+  .headline { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .proba { font-size: 44px; font-weight: 700; line-height: 1; }
+  .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; letter-spacing: .04em; }
+  .badge.refus, .badge.drift { background: var(--risk-bg); color: var(--risk); }
+  .badge.accord, .badge.stable { background: var(--ok-bg); color: var(--ok); }
+  .badge.warning { background: var(--warn-bg); color: var(--warn); }
+  .sub { color: var(--muted); font-size: 13px; }
+  .gauge { position: relative; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #e8f5e9, #fff4e0 40%, #fdecec); margin: 30px 0 6px; }
+  .gauge .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--ink); opacity: .85; }
+  .gauge .thr { position: absolute; top: -7px; bottom: -7px; width: 2px; background: var(--risk); }
+  .gauge .thr span { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--risk); white-space: nowrap; }
+  .scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .factor { display: grid; grid-template-columns: minmax(0, 1fr) 160px 62px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .factor:last-child { border-bottom: 0; }
+  .factor .name { font-size: 14px; }
+  .factor .name small { display: block; color: var(--muted); font-size: 12px; }
+  .div-bar { position: relative; height: 14px; }
+  .div-bar::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: #9ca3af; }
+  .div-bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+  .div-bar i.pos { left: 50%; background: var(--risk); }
+  .div-bar i.neg { right: 50%; background: var(--ok); }
+  .val { font-variant-numeric: tabular-nums; font-size: 13px; text-align: right; font-weight: 600; }
+  .val.pos { color: var(--risk); } .val.neg { color: var(--ok); }
+  .narrative { white-space: pre-line; background: #f9fafb; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-size: 14px; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: #eef0f3; color: var(--muted); margin-left: 6px; font-weight: 500; }
+  .bars .row { display: grid; grid-template-columns: 210px minmax(0, 1fr) 56px; gap: 10px; align-items: center; padding: 4px 0; font-size: 13.5px; }
+  @media (max-width: 600px) { .bars .row { grid-template-columns: 130px minmax(0, 1fr) 50px; } }
+  .bars .track { height: 14px; background: #f1f3f5; border-radius: 3px; position: relative; }
+  .bars .track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--accent); }
+  .bars .track i.stable { background: #66bb6a; } .bars .track i.warning { background: #f0a020; } .bars .track i.drift { background: #e05252; }
+  .bars .track .mark { position: absolute; top: -3px; bottom: -3px; width: 1px; border-left: 1px dashed #6b7280; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+  @media (max-width: 800px) { .kpis { grid-template-columns: 1fr 1fr; } }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .kpi .k { font-size: 12px; color: var(--muted); }
+  .kpi .v { font-size: 24px; font-weight: 700; margin-top: 2px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+  .toolbar .sub { margin-left: 4px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+  code { font-size: 12.5px; background: #eef0f3; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Risque de défaut de crédit explicable</h1>
+  <div class="meta" id="health"><span class="dot"></span>Connexion à l'API…</div>
+</header>
+<nav>
+  <button class="active" data-tab="predict">Prédiction</button>
+  <button data-tab="global">Explication globale</button>
+  <button data-tab="drift">Monitoring de la dérive</button>
+  <button onclick="window.open('/docs', '_blank')">API (Swagger) ↗</button>
+</nav>
+
+<main>
+  <!-- ======================= Prédiction ======================= -->
+  <section class="tab active" id="tab-predict">
+    <div class="grid">
+      <div class="card">
+        <h2>Demandeur</h2>
+        <div class="presets">
+          <button class="btn" data-preset="risky">Profil risqué</button>
+          <button class="btn" data-preset="safe">Profil sûr</button>
+          <button class="btn" data-preset="random">Profil aléatoire</button>
+        </div>
+        <form id="form">
+          <div class="fields" id="fields"></div>
+          <div class="actions">
+            <button class="btn primary" type="submit" id="submit">Évaluer le risque</button>
+            <label class="check"><input type="checkbox" id="narrative" checked> Texte explicatif (XAI + GenAI)</label>
+          </div>
+          <div id="form-error"></div>
+        </form>
+      </div>
+
+      <div class="card" id="result">
+        <h2>Résultat</h2>
+        <div class="empty">Remplissez le formulaire puis cliquez sur « Évaluer le risque ».</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= Global ======================= -->
+  <section class="tab" id="tab-global">
+    <div class="card">
+      <h2>Importance globale des variables (moyenne des |SHAP|)</h2>
+      <p class="sub" id="global-sub"></p>
+      <div class="bars" id="global-bars"><div class="empty">Chargement…</div></div>
+    </div>
+  </section>
+
+  <!-- ======================= Dérive ======================= -->
+  <section class="tab" id="tab-drift">
+    <div class="toolbar">
+      <button class="btn primary" id="drift-refresh">Calculer la dérive</button>
+      <button class="btn" id="drift-batch">Envoyer 30 demandes aléatoires</button>
+      <span class="sub">PSI entre les SHAP des dernières prédictions journalisées et la référence du modèle.</span>
+    </div>
+    <div id="drift-out"><div class="card empty">Cliquez sur « Calculer la dérive ». Il faut au moins 20 prédictions journalisées.</div></div>
+  </section>
+</main>
+
+<script>
+const FIELDS = [
+  ["checking_status", "Solde du compte courant"], ["duration", "Durée du crédit (mois)"],
+  ["credit_amount", "Montant demandé (DM)"], ["purpose", "Objet du crédit"],
+  ["credit_history", "Historique de crédit"], ["savings_status", "Épargne"],
+  ["employment", "Ancienneté dans l'emploi"], ["installment_commitment", "Taux d'effort (1 à 4)"],
+  ["other_parties", "Garant / co-emprunteur"], ["residence_since", "Ancienneté au domicile (1 à 4)"],
+  ["property_magnitude", "Patrimoine"], ["age", "Âge"],
+  ["other_payment_plans", "Autres crédits en cours"], ["housing", "Logement"],
+  ["existing_credits", "Crédits dans la banque"], ["job", "Catégorie d'emploi"],
+  ["num_dependents", "Personnes à charge"], ["own_telephone", "Téléphone enregistré"],
+];
+const LABEL = Object.fromEntries(FIELDS);
+const SHORT = {
+  checking_status: "Solde du compte courant", duration: "Durée", credit_amount: "Montant",
+  purpose: "Objet", credit_history: "Historique", savings_status: "Épargne", employment: "Ancienneté emploi",
+  installment_commitment: "Taux d'effort", other_parties: "Garant", residence_since: "Ancienneté domicile",
+  property_magnitude: "Patrimoine", age: "Âge", other_payment_plans: "Autres crédits", housing: "Logement",
+  existing_credits: "Crédits dans la banque", job: "Emploi", num_dependents: "Personnes à charge",
+  own_telephone: "Téléphone",
+};
+const OPT = {
+  checking_status: {"<0": "Découvert (< 0 DM)", "0<=X<200": "0 à 200 DM", ">=200": "200 DM ou plus", "no checking": "Pas de compte courant"},
+  credit_history: {"no credits/all paid": "Aucun crédit / tout remboursé", "all paid at this bank": "Tout remboursé dans cette banque",
+    "existing paid": "Crédits en cours bien remboursés", "delayed previously": "Retards de paiement passés",
+    "critical/other existing credit": "Compte critique / crédits ailleurs"},
+  purpose: {"new car": "Voiture neuve", "used car": "Voiture d'occasion", "furniture/equipment": "Mobilier / équipement",
+    "radio/tv": "Radio / TV", "domestic appliance": "Électroménager", "repairs": "Réparations", "education": "Études",
+    "vacation": "Vacances", "retraining": "Formation", "business": "Professionnel", "other": "Autre"},
+  savings_status: {"<100": "Moins de 100 DM", "100<=X<500": "100 à 500 DM", "500<=X<1000": "500 à 1000 DM",
+    ">=1000": "1000 DM ou plus", "unknown/none": "Inconnue / aucune"},
+  employment: {"unemployed": "Sans emploi", "<1": "Moins d'un an", "1<=X<4": "1 à 4 ans", "4<=X<7": "4 à 7 ans", ">=7": "7 ans ou plus"},
+  other_parties: {"none": "Aucun", "co applicant": "Co-emprunteur", "guarantor": "Garant"},
+  property_magnitude: {"real estate": "Immobilier", "life insurance": "Assurance vie", "car": "Voiture", "no known property": "Aucun bien connu"},
+  other_payment_plans: {"bank": "Auprès d'une banque", "stores": "Auprès de magasins", "none": "Aucun"},
+  housing: {"rent": "Locataire", "own": "Propriétaire", "for free": "Logé gratuitement"},
+  job: {"unemp/unskilled non res": "Sans qualification (non résident)", "unskilled resident": "Sans qualification (résident)",
+    "skilled": "Qualifié", "high qualif/self emp/mgmt": "Cadre / indépendant"},
+  own_telephone: {"none": "Non", "yes": "Oui"},
+};
+const NUM = {
+  duration: [1, 120, 1], credit_amount: [100, 50000, 1], installment_commitment: [1, 4, 1],
+  residence_since: [1, 4, 1], age: [18, 100, 1], existing_credits: [1, 10, 1], num_dependents: [0, 10, 1],
+};
+const PRESETS = {
+  risky: {checking_status: "<0", duration: 48, credit_history: "existing paid", purpose: "radio/tv", credit_amount: 5951,
+    savings_status: "<100", employment: "1<=X<4", installment_commitment: 2, other_parties: "none", residence_since: 2,
+    property_magnitude: "real estate", age: 22, other_payment_plans: "none", housing: "own", existing_credits: 1,
+    job: "skilled", num_dependents: 1, own_telephone: "none"},
+  safe: {checking_status: "no checking", duration: 12, credit_history: "existing paid", purpose: "used car", credit_amount: 2000,
+    savings_status: ">=1000", employment: ">=7", installment_commitment: 2, other_parties: "none", residence_since: 4,
+    property_magnitude: "real estate", age: 45, other_payment_plans: "none", housing: "own", existing_credits: 1,
+    job: "skilled", num_dependents: 1, own_telephone: "yes"},
+};
+
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") n.className = v; else if (k === "style") n.style.cssText = v; else n.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) n.append(k.nodeType ? k : String(k));
+  return n;
+};
+const fmt = (x, d = 3) => Number(x).toLocaleString("fr-FR", {minimumFractionDigits: d, maximumFractionDigits: d});
+const pct = (x) => Number(x * 100).toLocaleString("fr-FR", {maximumFractionDigits: 1}) + " %";
+const display = (f, v) => (OPT[f] && OPT[f][v])
+  || (f === "credit_amount" ? fmt(v, 0) + " DM" : f === "duration" ? v + " mois" : f === "age" ? v + " ans" : v);
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts});
+  let body = null;
+  try { body = await r.json(); } catch (_) { /* corps vide */ }
+  if (!r.ok) {
+    const d = body && body.detail;
+    const msg = Array.isArray(d) ? d.map((e) => `${(e.loc || []).slice(-1)[0]} : ${e.msg}`).join(" ; ") : (d || r.statusText);
+    throw Object.assign(new Error(msg), {status: r.status});
+  }
+  return body;
+}
+
+/* ---------- Onglets ---------- */
+document.querySelectorAll("nav button[data-tab]").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("nav button[data-tab]").forEach((x) => x.classList.toggle("active", x === b));
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === "tab-" + b.dataset.tab));
+  if (b.dataset.tab === "global") loadGlobal();
+}));
+
+/* ---------- Formulaire ---------- */
+function buildForm(enums) {
+  const box = $("#fields");
+  for (const [f, lab] of FIELDS) {
+    let input;
+    if (NUM[f]) {
+      const [min, max, step] = NUM[f];
+      input = el("input", {type: "number", id: f, name: f, min, max, step, required: ""});
+    } else {
+      input = el("select", {id: f, name: f});
+      for (const v of (enums[f] || Object.keys(OPT[f]))) input.append(el("option", {value: v}, display(f, v)));
+    }
+    box.append(el("div", {}, el("label", {for: f}, lab), input));
+  }
+  setValues(PRESETS.risky);
+}
+function setValues(obj) { for (const [k, v] of Object.entries(obj)) { const n = document.getElementById(k); if (n) n.value = v; } }
+function getValues() {
+  const o = {};
+  for (const [f] of FIELDS) { const v = document.getElementById(f).value; o[f] = NUM[f] ? Number(v) : v; }
+  return o;
+}
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+function randomApplicant() {
+  const o = {};
+  for (const [f] of FIELDS) {
+    if (f === "duration") o[f] = pick([6, 9, 12, 15, 18, 24, 24, 30, 36, 48, 60]);
+    else if (f === "credit_amount") o[f] = Math.round(rint(500, 12000) / 50) * 50;
+    else if (f === "age") o[f] = rint(19, 70);
+    else if (f === "existing_credits") o[f] = rint(1, 3);
+    else if (f === "num_dependents") o[f] = rint(1, 2);
+    else if (NUM[f]) o[f] = rint(NUM[f][0], NUM[f][1]);
+    else o[f] = pick(Object.keys(OPT[f]));
+  }
+  return o;
+}
+document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => {
+  setValues(b.dataset.preset === "random" ? randomApplicant() : PRESETS[b.dataset.preset]);
+}));
+
+$("#form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("#submit"); btn.disabled = true; btn.textContent = "Évaluation…";
+  $("#form-error").replaceChildren();
+  try {
+    const res = await api(`/predict?narrative=${$("#narrative").checked}`, {method: "POST", body: JSON.stringify(getValues())});
+    renderResult(res);
+  } catch (err) {
+    $("#form-error").replaceChildren(el("div", {class: "error"}, "Erreur : " + err.message));
+  } finally { btn.disabled = false; btn.textContent = "Évaluer le risque"; }
+});
+
+function renderResult(r) {
+  const box = $("#result");
+  const refus = r.decision === "refus";
+  const maxAbs = Math.max(...r.top_factors.map((f) => Math.abs(f.shap_value)), 0.5);
+  const base = 1 / (1 + Math.exp(-r.base_value));
+  const factors = el("div", {});
+  for (const f of r.top_factors) {
+    const pos = f.shap_value > 0;
+    const w = (Math.abs(f.shap_value) / maxAbs) * 50;
+    factors.append(el("div", {class: "factor"},
+      el("div", {class: "name"}, SHORT[f.feature] || f.feature, el("small", {}, display(f.feature, f.value) + " · " + f.impact)),
+      el("div", {class: "div-bar"}, el("i", {class: pos ? "pos" : "neg", style: `width:${w}%`})),
+      el("div", {class: "val " + (pos ? "pos" : "neg")}, (pos ? "+" : "") + fmt(f.shap_value))));
+  }
+  const kids = [
+    el("h2", {}, "Résultat"),
+    el("div", {class: "headline"},
+      el("div", {class: "proba"}, pct(r.default_probability)),
+      el("span", {class: "badge " + r.decision}, refus ? "REFUS" : "ACCORD")),
+    el("div", {class: "sub"}, "Probabilité de défaut estimée par le modèle"),
+    el("div", {class: "gauge"},
+      el("div", {class: "fill", style: `width:${Math.min(100, r.default_probability * 100)}%`}),
+      el("div", {class: "thr", style: `left:${r.threshold * 100}%`}, el("span", {}, "seuil " + pct(r.threshold)))),
+    el("div", {class: "scale"}, el("span", {}, "0 %"), el("span", {}, "50 %"), el("span", {}, "100 %")),
+    el("h3", {}, "Top-3 des facteurs SHAP"),
+    el("div", {class: "sub", style: "margin-bottom:4px"},
+      `Contribution en log-odds, à partir du risque moyen (${pct(base)}). Rouge : augmente le risque, vert : le réduit.`),
+    factors,
+  ];
+  if (r.narrative) {
+    kids.push(el("h3", {}, "Explication pour le client", el("span", {class: "tag"}, r.narrative_source === "llm" ? "Claude" : "gabarit")));
+    kids.push(el("div", {class: "narrative"}, r.narrative));
+  }
+  kids.push(el("p", {class: "sub", style: "margin:14px 0 0"}, "Modèle servi : ", el("code", {}, r.model_version)));
+  box.replaceChildren(...kids);
+}
+
+/* ---------- Explication globale ---------- */
+let globalLoaded = false;
+async function loadGlobal() {
+  if (globalLoaded) return;
+  try {
+    const g = await api("/explain/global");
+    const items = Object.entries(g.global_importance).sort((a, b) => b[1] - a[1]);
+    const max = items[0][1];
+    $("#global-bars").replaceChildren(...items.map(([f, v]) => el("div", {class: "row"},
+      el("span", {}, SHORT[f] || f),
+      el("div", {class: "track"}, el("i", {style: `width:${(v / max) * 100}%`})),
+      el("span", {class: "val"}, fmt(v)))));
+    $("#global-sub").textContent = `Calculée à l'entraînement de la version servie (${g.model_uri}). ` +
+      `Variables exclues pour l'équité : ${(g.excluded_sensitive_features || []).join(", ")}.`;
+    globalLoaded = true;
+  } catch (err) {
+    $("#global-bars").replaceChildren(el("div", {class: "error"}, "Erreur : " + err.message));
+  }
+}
+
+/* ---------- Dérive ---------- */
+const STATUS_FR = {stable: "STABLE", warning: "ALERTE", drift: "DÉRIVE"};
+function psiBars(rows) {
+  const max = Math.max(0.3, ...rows.map((r) => r.psi));
+  return el("div", {class: "bars"}, ...rows.map((r) => el("div", {class: "row"},
+    el("span", {}, SHORT[r.feature] || r.feature),
+    el("div", {class: "track"},
+      el("i", {class: r.status, style: `width:${(Math.min(r.psi, max) / max) * 100}%`}),
+      el("span", {class: "mark", style: `left:${(0.10 / max) * 100}%`}),
+      el("span", {class: "mark", style: `left:${(0.25 / max) * 100}%`})),
+    el("span", {class: "val"}, fmt(r.psi)))));
+}
+const legend = () => el("div", {class: "legend"},
+  el("span", {style: "--c:#66bb6a"}, "stable (< 0,10)"), el("span", {style: "--c:#f0a020"}, "alerte (0,10 à 0,25)"),
+  el("span", {style: "--c:#e05252"}, "dérive (> 0,25)"), el("span", {}, "pointillés : seuils"));
+
+async function loadDrift() {
+  const out = $("#drift-out");
+  out.replaceChildren(el("div", {class: "card empty"}, "Calcul en cours…"));
+  try {
+    const d = await api("/monitoring/drift?last_n=500");
+    const imp = d.importance_shift || {};
+    out.replaceChildren(
+      el("div", {class: "kpis"},
+        el("div", {class: "kpi"}, el("div", {class: "k"}, "Statut global"),
+          el("div", {class: "v"}, el("span", {class: "badge " + d.overall_status}, STATUS_FR[d.overall_status] || d.overall_status))),
+        el("div", {class: "kpi"}, el("div", {class: "k"}, "PSI SHAP maximal"), el("div", {class: "v"}, fmt(d.max_shap_psi))),
+        el("div", {class: "kpi"}, el("div", {class: "k"}, "PSI du score"), el("div", {class: "v"}, d.score_psi ? fmt(d.score_psi.psi) : "n/a")),
+        el("div", {class: "kpi"}, el("div", {class: "k"}, "Spearman des rangs d'importance"),
+          el("div", {class: "v"}, imp.spearman_rank_correlation != null ? fmt(imp.spearman_rank_correlation) : "n/a"))),
+      el("div", {class: "two"},
+        el("div", {class: "card"}, el("h2", {}, "PSI des valeurs SHAP"),
+          el("p", {class: "sub"}, `${d.n_current} prédictions comparées à ${d.n_reference} lignes de référence.`),
+          psiBars(d.shap_psi), legend()),
+        el("div", {class: "card"}, el("h2", {}, "PSI des entrées numériques"),
+          el("p", {class: "sub"}, "À comparer avec la colonne de gauche : une entrée stable peut avoir des SHAP qui dérivent."),
+          psiBars(d.feature_psi || []), legend(),
+          el("h3", {}, "Top-5 des importances"),
+          el("p", {class: "sub"}, "Référence : " + (imp.reference_top5 || []).map((f) => SHORT[f] || f).join(", ")),
+          el("p", {class: "sub"}, "Production : " + (imp.current_top5 || []).map((f) => SHORT[f] || f).join(", ")))));
+  } catch (err) {
+    const hint = err.status === 409 || err.status === 404
+      ? " Envoyez des demandes (formulaire ou bouton « Envoyer 30 demandes aléatoires ») puis recommencez." : "";
+    out.replaceChildren(el("div", {class: "card"}, el("div", {class: "error"}, err.message + hint)));
+  }
+}
+$("#drift-refresh").addEventListener("click", loadDrift);
+$("#drift-batch").addEventListener("click", async (e) => {
+  const b = e.currentTarget; b.disabled = true;
+  try {
+    const batch = Array.from({length: 30}, randomApplicant);
+    await api("/predict/batch", {method: "POST", body: JSON.stringify(batch)});
+    await loadDrift();
+  } catch (err) {
+    $("#drift-out").replaceChildren(el("div", {class: "card"}, el("div", {class: "error"}, "Erreur : " + err.message)));
+  } finally { b.disabled = false; }
+});
+
+/* ---------- Démarrage ---------- */
+(async () => {
+  let enums = {};
+  try {
+    const spec = await api("/openapi.json");
+    const props = spec.components.schemas.Applicant.properties;
+    for (const [k, v] of Object.entries(props)) if (v.enum) enums[k] = v.enum;
+  } catch (_) { /* repli sur les listes locales */ }
+  buildForm(enums);
+  // Ancres utiles pour une démo : #demo (ou #demo-safe) évalue un profil, #global et #drift ouvrent l'onglet.
+  const h = location.hash.slice(1);
+  if (h === "demo-safe") setValues(PRESETS.safe);
+  if (h.startsWith("demo")) $("#form").requestSubmit();
+  if (h === "global" || h === "drift") document.querySelector(`nav button[data-tab=${h}]`).click();
+  if (h === "drift") loadDrift();
+  try {
+    const h = await api("/health");
+    $("#health").replaceChildren(el("span", {class: "dot on"}),
+      `Modèle : ${h.model_uri}  ·  seuil de décision ${pct(h.threshold)}`);
+  } catch (_) {
+    $("#health").replaceChildren(el("span", {class: "dot"}), "API injoignable");
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 """API FastAPI : prédiction du risque de défaut + explication SHAP.
 
-Lancement : uvicorn app:app --reload   puis   http://127.0.0.1:8000/docs
+Lancement : uvicorn app:app --reload   puis   http://127.0.0.1:8000 (interface web)
+ou http://127.0.0.1:8000/docs (Swagger)
 
 Le modèle est chargé depuis le Model Registry MLflow (`models:/credit-risk-xai@champion`)
 ou, à défaut, depuis la copie locale `artifacts/model` (Docker, CI).
@@ -21,6 +22,7 @@ from typing import Literal
 import mlflow
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from credit_xai import config
@@ -29,6 +31,7 @@ from credit_xai.pyfunc import load_credit_model
 from monitoring.psi import drift_summary
 
 L = config.CATEGORY_LEVELS
+FRONTEND = Path(__file__).parent / "static" / "index.html"
 
 
 class Applicant(BaseModel):
@@ -150,6 +153,12 @@ def _predict(applicants: list[Applicant], with_narrative: bool = False) -> list[
         out.append(Prediction(**{k: v for k, v in r.items() if k != "shap_values"},
                               model_version=state.model_uri, narrative=text, narrative_source=source))
     return out
+
+
+@app.get("/", include_in_schema=False)
+def frontend():
+    """Interface web : formulaire de prédiction, explication globale et monitoring."""
+    return FileResponse(FRONTEND)
 
 
 @app.get("/health")

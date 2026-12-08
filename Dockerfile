@@ -18,6 +18,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 COPY credit_xai/ credit_xai/
 COPY monitoring/ monitoring/
 COPY data/ data/
+COPY static/ static/
 COPY train.py app.py ./
 
 # Le modèle est entraîné à la construction de l'image : l'image est autonome et

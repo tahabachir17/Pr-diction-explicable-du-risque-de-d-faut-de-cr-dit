@@ -31,7 +31,9 @@ python train.py
 uvicorn app:app
 ```
 
-Ouvrir ensuite http://127.0.0.1:8000/docs. Avec Docker : `docker build -t credit-risk-xai .` puis `docker run -p 8000:8000 credit-risk-xai`.
+Ouvrir ensuite http://127.0.0.1:8000 pour l'interface web, ou http://127.0.0.1:8000/docs pour Swagger. Avec Docker : `docker build -t credit-risk-xai .` puis `docker run -p 8000:8000 credit-risk-xai`.
+
+![Interface web](reports/screenshots/frontend_demo.png)
 
 Pour aller plus loin :
 
@@ -61,6 +63,7 @@ python scripts/validate_explanations.py
 ├── credit_xai/              # package : config, données, modèle + explainer, pyfunc MLflow, figures, narration GenAI
 ├── train.py                 # entraînement + SHAP + MLflow (tracking, registry, alias @champion)
 ├── app.py                   # API FastAPI (/predict, /predict/batch, /explain/global, /monitoring/drift)
+├── static/index.html        # interface web servie sur / (HTML + JS, sans dépendance)
 ├── monitoring/
 │   ├── psi.py               # PSI, classement d'importance, synthèse de dérive
 │   ├── simulate_production.py  # lots « stable » et « drift »
@@ -78,6 +81,7 @@ python scripts/validate_explanations.py
 
 | Méthode | Route | Description |
 |---|---|---|
+| GET | `/` | interface web : formulaire de prédiction, explication globale, monitoring de la dérive |
 | GET | `/health` | état et version du modèle servi |
 | POST | `/predict` | prédiction, décision et top-3 facteurs SHAP. `?narrative=true` ajoute un texte explicatif |
 | POST | `/predict/batch` | jusqu'à 1000 demandeurs |
