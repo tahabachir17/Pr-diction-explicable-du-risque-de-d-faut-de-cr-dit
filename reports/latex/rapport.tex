@@ -1,0 +1,871 @@
+\documentclass[11pt,a4paper]{article}
+
+% ------------------------------------------------------------------
+% Paquets
+% ------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\frenchsetup{StandardLists=true}
+\usepackage[a4paper,top=2.2cm,bottom=2.2cm,left=2.2cm,right=2.2cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array}
+\usepackage[table]{xcolor}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.geometric,babel}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../figures/}{../screenshots/}{../monitoring/production_drift/}}
+
+% ------------------------------------------------------------------
+% À compléter
+% ------------------------------------------------------------------
+\newcommand{\auteur}{Prénom NOM}
+\newcommand{\encadrant}{Pr. NOM}
+\newcommand{\depot}{https://github.com/tahabachir17/Pr-diction-explicable-du-risque-de-d-faut-de-cr-dit}
+
+% ------------------------------------------------------------------
+% Couleurs
+% ------------------------------------------------------------------
+\definecolor{prim}{HTML}{1F4E79}
+\definecolor{sec}{HTML}{2E86AB}
+\definecolor{ok}{HTML}{2E7D32}
+\definecolor{warn}{HTML}{E08E0B}
+\definecolor{risk}{HTML}{C62828}
+\definecolor{violet}{HTML}{6A4C93}
+\definecolor{teal}{HTML}{00897B}
+\definecolor{grisclair}{HTML}{F2F4F7}
+
+% ------------------------------------------------------------------
+% Mise en forme
+% ------------------------------------------------------------------
+\setlist[itemize]{label=\textcolor{prim}{\textbullet}, nosep, leftmargin=1.4em, topsep=3pt}
+\setlist[itemize,2]{label=\textcolor{sec}{$\circ$}}
+\setlist[enumerate]{nosep, leftmargin=1.6em, topsep=3pt}
+
+\titleformat{\section}{\Large\bfseries\color{prim}}{\thesection.}{0.6em}{}[\vspace{-0.4em}\textcolor{prim!40}{\rule{\linewidth}{0.8pt}}]
+\titleformat{\subsection}{\large\bfseries\color{sec}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.2em}{0.8em}
+\titlespacing*{\subsection}{0pt}{0.9em}{0.4em}
+
+\addto\captionsfrench{%
+  \renewcommand{\tablename}{Tableau}%
+  \renewcommand{\listtablename}{Liste des tableaux}%
+  \renewcommand{\contentsname}{Table des matières}%
+}
+\captionsetup{font=small, labelfont={bf,color=prim}, skip=4pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gray}Prédiction explicable du risque de défaut de crédit}
+\fancyhead[R]{\small\color{gray}MLOps \& Cloud Computing}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\lstdefinestyle{json}{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{grisclair},
+  frame=single, rulecolor=\color{gray!40},
+  showstringspaces=false, columns=fullflexible,
+  stringstyle=\color{prim},
+  morestring=[b]",
+  xleftmargin=4pt, xrightmargin=4pt, aboveskip=4pt, belowskip=4pt
+}
+
+\newtcolorbox{cle}[1][À retenir]{
+  enhanced, colback=prim!5, colframe=prim, boxrule=0.6pt, arc=2pt,
+  fonttitle=\bfseries\small, title=#1, left=6pt, right=6pt, top=3pt, bottom=3pt,
+  fontupper=\small
+}
+
+% Styles TikZ communs
+\tikzset{
+  bloc/.style={draw=#1!75!black, fill=#1!10, rounded corners=3pt, thick, align=center,
+               font=\footnotesize, minimum height=12mm, inner sep=3pt},
+  bloc/.default=prim,
+  fl/.style={-{Stealth[length=2.4mm]}, thick, draw=black!65},
+  lab/.style={font=\scriptsize\itshape, text=black!65, align=center, inner sep=1.5pt},
+}
+
+% ==================================================================
+\begin{document}
+% ==================================================================
+
+% ------------------------------------------------------------------
+% Page de garde
+% ------------------------------------------------------------------
+\begin{titlepage}
+\centering
+\vspace*{0.5cm}
+{\large\bfseries Université Mohammed V de Rabat}\\[2pt]
+{\large École Nationale Supérieure d'Arts et Métiers (ENSAM Rabat)}\\[2pt]
+{\normalsize Filière INDIA, semestre 5}
+
+\vspace{2.2cm}
+{\color{prim}\rule{\linewidth}{1.2pt}}\\[0.6cm]
+{\Large\scshape Mini-projet MLOps \& Cloud Computing}\\[0.5cm]
+{\Huge\bfseries\color{prim} Prédiction explicable\\[4pt] du risque de défaut de crédit}\\[0.5cm]
+{\large XGBoost, SHAP, MLflow, FastAPI et surveillance de la dérive des explications}\\[0.4cm]
+{\color{prim}\rule{\linewidth}{1.2pt}}
+
+\vspace{1.6cm}
+\begin{tikzpicture}[node distance=5mm]
+  \node[bloc=sec, minimum width=30mm] (a) {\textbf{Global}\\importance SHAP};
+  \node[bloc=teal, minimum width=30mm, right=of a] (b) {\textbf{Local}\\top-3 par requête};
+  \node[bloc=risk, minimum width=30mm, right=of b] (c) {\textbf{Dérive}\\PSI sur SHAP};
+\end{tikzpicture}
+
+\vfill
+\begin{tabular}{rl}
+\textbf{Réalisé par :} & \auteur \\
+\textbf{Encadré par :} & \encadrant \\
+\textbf{Dépôt :} & \footnotesize\url{\depot}
+\end{tabular}
+
+\vspace{1.2cm}
+{\large Année universitaire 2026/2027}
+\end{titlepage}
+
+% ------------------------------------------------------------------
+% Pages liminaires (non numérotées en arabe)
+% ------------------------------------------------------------------
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\listoffigures
+\listoftables
+\clearpage
+\pagenumbering{arabic}
+
+% ==================================================================
+\section{Introduction et objectifs}
+% ==================================================================
+
+\textbf{Contexte}
+\begin{itemize}
+  \item L'octroi de crédit est une décision à fort enjeu : un refus injustifié fait perdre un client, un accord risqué coûte une perte financière.
+  \item La réglementation (RGPD, article 22) impose de pouvoir \textbf{expliquer} toute décision automatisée au client concerné.
+  \item Un modèle performant mais opaque n'est donc pas déployable. Il faut aussi vérifier dans le temps que son \textbf{raisonnement} reste stable.
+\end{itemize}
+
+\textbf{Objectif} : construire une chaîne MLOps complète qui prédit le risque de défaut, explique chaque décision et surveille la dérive de ces explications en production.
+
+\begin{table}[H]
+\centering
+\caption{Les trois piliers de l'IA explicable couverts par le projet}
+\label{tab:piliers}
+\begin{tabularx}{\linewidth}{@{}l Y l@{}}
+\toprule
+\textbf{Pilier} & \textbf{Implémentation} & \textbf{Où} \\
+\midrule
+\rowcolor{grisclair} Explicabilité globale & Importance mean$|$SHAP$|$, beeswarm, dépendances, consignées dans MLflow & \texttt{train.py} \\
+Explicabilité locale & Probabilité, décision et 3 facteurs SHAP principaux par requête, texte explicatif optionnel (XAI + GenAI) & \texttt{app.py} \\
+\rowcolor{grisclair} Dérive des explications & PSI sur les valeurs SHAP de production, rapport Evidently, endpoint dédié & \texttt{monitoring/} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Livrables demandés et fichiers correspondants}
+\label{tab:livrables}
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Livrable} & \textbf{Fichier(s)} \\
+\midrule
+\rowcolor{grisclair} Entraînement + SHAP + MLflow & \texttt{train.py}, package \texttt{credit\_xai/} \\
+API de prédiction expliquée & \texttt{app.py} (FastAPI) \\
+\rowcolor{grisclair} Monitoring PSI + exemple Evidently & \texttt{monitoring/psi.py}, \texttt{monitoring/run\_monitoring.py} \\
+Tests de cohérence des explications & \texttt{tests/} (25 tests pytest), \texttt{scripts/validate\_explanations.py} \\
+\rowcolor{grisclair} Intégration continue & \texttt{.github/workflows/ci.yml} \\
+Conteneurisation & \texttt{Dockerfile}, \texttt{requirements.txt} \\
+\rowcolor{grisclair} Exploration & \texttt{notebooks/exploration.ipynb} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==================================================================
+\section{Architecture du système}
+% ==================================================================
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=13mm and 12mm]
+  \node[bloc=sec,  text width=23mm] (data)  {\textbf{Données}\\German Credit\\UCI, 1\,000 lignes};
+  \node[bloc=prim, text width=23mm, right=of data] (train) {\textbf{train.py}\\XGBoost\\+ SHAP};
+  \node[bloc=violet, text width=23mm, right=of train] (mlf) {\textbf{MLflow}\\Tracking\\Registry};
+  \node[bloc=teal, text width=23mm, right=of mlf] (api) {\textbf{FastAPI}\\\texttt{app.py}\\conteneur Docker};
+  \node[bloc=gray, text width=23mm, right=of api] (cli) {\textbf{Client}\\Swagger, curl,\\application};
+
+  \node[bloc=warn, text width=23mm, below=of api] (log) {\textbf{Journal}\\entrées + SHAP\\{\tiny\texttt{predictions.jsonl}}};
+  \node[bloc=risk, text width=23mm, below=of mlf] (mon) {\textbf{Monitoring}\\PSI sur SHAP\\+ Evidently};
+  \node[bloc=risk, text width=23mm, below=of train] (alert) {\textbf{Alerte}\\statut \og drift \fg{}\\réentraînement};
+  \node[bloc=gray, text width=23mm, below=of data] (ci) {\textbf{CI GitHub}\\lint, tests,\\validation XAI};
+
+  \draw[fl] (data) to (train);
+  \draw[fl] (train) to node[lab, above]{run} node[lab, below]{pyfunc} (mlf);
+  \draw[fl] (mlf) to node[lab, above, font=\tiny\itshape]{@champion} (api);
+  \draw[{Stealth[length=2.4mm]}-{Stealth[length=2.4mm]}, thick, draw=black!65] (api) to node[lab, above]{JSON} (cli);
+  \draw[fl] (api) to node[lab, right]{chaque\\requête} (log);
+  \draw[fl] (log) to node[lab, above]{SHAP} node[lab, below]{courants} (mon);
+  \draw[fl, dashed] (mlf) to node[lab, right]{SHAP de\\référence} (mon);
+  \draw[fl] (mon) to (alert);
+  \draw[fl, dashed] (alert) to node[lab, right]{nouvelle\\version} (train);
+  \draw[fl, dashed] (ci) to node[lab, left]{vérifie\\à chaque\\push} (data);
+\end{tikzpicture}
+\caption{Architecture globale : de l'entraînement à la surveillance des explications}
+\label{fig:archi}
+\end{figure}
+
+\textbf{Flux principal}
+\begin{enumerate}
+  \item \texttt{train.py} entraîne le modèle, calcule les SHAP et enregistre tout dans MLflow.
+  \item Le modèle est enregistré dans le Registry avec l'alias \texttt{@champion}.
+  \item L'API charge \texttt{models:/credit-risk-xai@champion} et répond avec la décision et ses 3 facteurs.
+  \item Chaque prédiction est journalisée avec ses valeurs SHAP.
+  \item Le monitoring compare ces SHAP à la référence du modèle et lève une alerte si le raisonnement dérive.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Pile technique}
+\label{tab:stack}
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule
+\textbf{Rôle} & \textbf{Outil (version)} & \textbf{Pourquoi} \\
+\midrule
+\rowcolor{grisclair} Modèle & XGBoost 3.2 & État de l'art sur données tabulaires \\
+Explicabilité & SHAP 0.51 (TreeExplainer) & Valeurs exactes, environ 1 ms par demandeur \\
+\rowcolor{grisclair} Suivi et registre & MLflow 3.18 & Tracking, artefacts, Registry et alias \\
+Service & FastAPI 0.165 + Pydantic & Validation stricte, documentation Swagger automatique \\
+\rowcolor{grisclair} Dérive & PSI maison + Evidently 0.7 & PSI interprétable, rapport HTML standard \\
+GenAI & API Claude (optionnelle) & Reformulation des facteurs SHAP en texte client \\
+\rowcolor{grisclair} Industrialisation & Docker, GitHub Actions, pytest, ruff & Reproductibilité et contrôle qualité \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==================================================================
+\section{Données et modèle}
+% ==================================================================
+
+\begin{table}[H]
+\centering
+\caption{Jeu de données German Credit (UCI Statlog)}
+\label{tab:data}
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\rowcolor{grisclair} Taille & 1\,000 demandeurs, 20 attributs d'origine \\
+Cible & \texttt{default} = 1 pour un mauvais payeur (30 \%) \\
+\rowcolor{grisclair} Variables retenues & 18 : 11 catégorielles (solde, historique, épargne...) et 7 numériques (durée, montant, âge...) \\
+Attributs exclus & \texttt{personal\_status} (sexe) et \texttt{foreign\_worker} (nationalité), pour l'équité \\
+\rowcolor{grisclair} Prétraitement & Codes UCI (\texttt{A11}, \texttt{A43}...) décodés en libellés métier lisibles \\
+Découpage & 70 \% entraînement, 30 \% test (300 lignes), stratifié, graine 42 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=7mm, every node/.style={text width=24mm}]
+  \node[bloc=sec] (raw) {\textbf{german.data}\\codes UCI};
+  \node[bloc=sec, right=of raw] (dec) {\textbf{Décodage}\\libellés métier};
+  \node[bloc=risk, right=of dec] (exc) {\textbf{Exclusion}\\attributs sensibles};
+  \node[bloc=sec, right=of exc] (spl) {\textbf{Split 70/30}\\stratifié};
+
+  \node[bloc=prim, below=9mm of raw] (enc) {\textbf{OrdinalEncoder}\\1 colonne par variable};
+  \node[bloc=prim, right=of enc] (xgb) {\textbf{XGBoost}\\300 arbres, prof. 3};
+  \node[bloc=warn, right=of xgb] (thr) {\textbf{Seuil par coût}\\CV 5 plis, FN = 5 FP};
+  \node[bloc=teal, right=of thr] (exp) {\textbf{TreeExplainer}\\SHAP exact};
+
+  \draw[fl] (raw) to (dec);
+  \draw[fl] (dec) to (exc);
+  \draw[fl] (exc) to (spl);
+  \draw[fl] (spl.south) to ++(0,-4.5mm) -| (enc.north);
+  \draw[fl] (enc) to (xgb);
+  \draw[fl] (xgb) to (thr);
+  \draw[fl] (thr) to (exp);
+\end{tikzpicture}
+\caption{Pipeline de préparation et d'entraînement}
+\label{fig:pipeline}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Choix de conception et justification}
+\label{tab:choix}
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Choix} & \textbf{Justification} \\
+\midrule
+\rowcolor{grisclair} Encodage ordinal (pas de one-hot) & Une seule valeur SHAP par variable métier, donc des explications lisibles \\
+Arbres peu profonds (profondeur 3) & Interactions limitées, explications plus stables \\
+\rowcolor{grisclair} TreeExplainer exact & Calcul exact et rapide, compatible avec une API temps réel \\
+Seuil optimisé par le coût métier & Un défaut non détecté coûte 5 fois plus qu'un refus à tort \\
+\rowcolor{grisclair} Seuil choisi sur prédictions \textit{out-of-fold} & Aucune fuite du jeu de test \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.48\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth, height=5.6cm, xlabel={Taux de faux positifs}, ylabel={Taux de vrais positifs},
+  xmin=0, xmax=1, ymin=0, ymax=1, grid=major, grid style={gray!20},
+  tick label style={font=\scriptsize}, label style={font=\footnotesize},
+  /pgf/number format/use comma, legend style={font=\scriptsize, at={(0.97,0.03)}, anchor=south east}]
+  \addplot[very thick, prim] table[x=fpr, y=tpr] {data/roc.dat};
+  \addlegendentry{XGBoost (AUC 0,794)}
+  \addplot[dashed, gray] coordinates {(0,0) (1,1)};
+  \addlegendentry{Hasard}
+\end{axis}
+\end{tikzpicture}
+\caption{Courbe ROC (jeu de test)}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.48\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\linewidth, height=5.6cm, xlabel={Seuil de décision}, ylabel={Valeur},
+  xmin=0, xmax=0.8, ymin=0, ymax=1.05, grid=major, grid style={gray!20},
+  tick label style={font=\scriptsize}, label style={font=\footnotesize},
+  /pgf/number format/use comma, legend style={font=\scriptsize, at={(0.97,0.97)}, anchor=north east}]
+  \addplot[very thick, risk] table[x=t, y=cost] {data/cost_curve.dat};
+  \addlegendentry{Coût moyen par demandeur}
+  \addplot[very thick, ok] table[x=t, y=recall] {data/cost_curve.dat};
+  \addlegendentry{Rappel des défauts}
+  \addplot[thick, dashed, prim] coordinates {(0.13,0) (0.13,1.05)};
+  \addlegendentry{Seuil retenu 0,13}
+\end{axis}
+\end{tikzpicture}
+\caption{Coût métier et rappel selon le seuil}
+\end{subfigure}
+\caption{Performance du modèle et choix du seuil}
+\label{fig:perf}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Performances sur le jeu de test (300 demandeurs)}
+\label{tab:perf}
+\begin{tabular}{@{}lr@{\hspace{1.5cm}}lr@{}}
+\toprule
+\textbf{Métrique} & \textbf{Valeur} & \textbf{Métrique} & \textbf{Valeur} \\
+\midrule
+ROC AUC & \textbf{0,794} & Seuil optimal (coût 5:1) & 0,13 \\
+ROC AUC (CV \textit{out-of-fold}) & 0,768 & Rappel des défauts & \textbf{0,889} \\
+PR AUC & 0,649 & Précision & 0,444 \\
+Erreur d'additivité SHAP & $4\cdot10^{-6}$ & Coût moyen par demandeur & 0,500 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item Le seuil bas (0,13) est voulu : il capte \textbf{89 \% des défauts}, au prix de 60 \% de refus.
+  \item Il reste proche du seuil bayésien théorique $1/(1+5) \approx 0{,}17$.
+  \item C'est un paramètre métier, stocké avec le modèle : il s'ajuste sans réentraînement.
+\end{itemize}
+
+% ==================================================================
+\section{Explicabilité globale}
+% ==================================================================
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.45\linewidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[xbar, width=\linewidth, height=7.6cm, bar width=7pt, xmin=0, xmax=0.85,
+  ytick={1,...,12}, yticklabels={Âge, Logement, Patrimoine, Taux d'effort, Objet, Autres crédits,
+    Ancienneté emploi, Historique, Montant, Épargne, Durée, Solde compte courant},
+  tick label style={font=\scriptsize}, xlabel={mean$|$SHAP$|$ (log-odds)}, label style={font=\footnotesize},
+  /pgf/number format/use comma, nodes near coords, nodes near coords style={font=\tiny},
+  every node near coord/.append style={/pgf/number format/fixed, /pgf/number format/precision=2},
+  enlarge y limits=0.05, axis x line*=bottom, axis y line*=left]
+  \addplot[fill=prim!70, draw=prim] coordinates {
+    (0.137,1) (0.151,2) (0.172,3) (0.177,4) (0.181,5) (0.228,6)
+    (0.293,7) (0.293,8) (0.351,9) (0.374,10) (0.432,11) (0.755,12)};
+\end{axis}
+\end{tikzpicture}
+\caption{Importance globale (12 premières variables)}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.53\linewidth}
+\centering
+\includegraphics[width=\linewidth]{shap_summary_beeswarm.png}
+\caption{Beeswarm : sens et intensité des effets}
+\end{subfigure}
+\caption{Explicabilité globale du modèle (TreeExplainer sur le jeu de test)}
+\label{fig:global}
+\end{figure}
+
+\textbf{Lecture}
+\begin{itemize}
+  \item \textbf{Le solde du compte courant domine} (0,755), presque le double de la durée.
+  \begin{itemize}
+    \item Compte à découvert (\texttt{<0}) : fort signal de défaut.
+    \item Pas de compte courant (\texttt{no checking}) : signal le plus rassurant.
+  \end{itemize}
+  \item \textbf{Durée} : effet presque monotone, positif au-delà d'environ 24 mois (figure~\ref{fig:dep}).
+  \item \textbf{Épargne} : moins de 100 DM augmente le risque, plus de 1\,000 DM le réduit.
+  \item \textbf{Équité} : l'âge n'est que 12\ieme{} et le logement 11\ieme{}. Aucun proxy des attributs exclus ne domine.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\linewidth]{shap_dependence_duration.png}
+\caption{Dépendance SHAP de la durée du crédit}
+\label{fig:dep}
+\end{figure}
+
+\begin{cle}[Anomalie détectée grâce à SHAP]
+\begin{itemize}
+  \item \texttt{credit\_history = critical/other existing credit} \textbf{réduit} le risque prédit, ce qui paraît contre-intuitif.
+  \item Cause : biais de sélection connu du jeu German Credit (ces clients ont déjà été filtrés par la banque).
+  \item SHAP rend ce biais visible : c'est le type de point à discuter avec un analyste crédit avant la mise en production.
+\end{itemize}
+\end{cle}
+
+% ==================================================================
+\section{Explicabilité locale et GenAI}
+% ==================================================================
+
+\textbf{Propriété garantie (additivité de SHAP)} : pour chaque demandeur,
+\[
+  \underbrace{\phi_0}_{\text{risque moyen}} \;+\; \sum_{i=1}^{18} \phi_i \;=\; \operatorname{logit}(p)
+  \qquad \text{avec une erreur maximale mesurée de } 4\cdot10^{-6}.
+\]
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\linewidth]{shap_waterfall_example.png}
+\caption{Waterfall du demandeur le plus risqué du jeu de test ($p = 0{,}94$, refus)}
+\label{fig:waterfall}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Deux explications locales contrastées}
+\label{tab:local}
+\begin{tabularx}{\linewidth}{@{}l c c Y@{}}
+\toprule
+\textbf{Demandeur} & $\boldsymbol{p}$ & \textbf{Décision} & \textbf{Principaux facteurs (SHAP en log-odds)} \\
+\midrule
+\rowcolor{grisclair} Le plus risqué & 0,94 & \textcolor{risk}{\textbf{refus}} & durée 48 mois (+0,83), locataire (+0,67), compte à découvert (+0,67), ancienneté < 1 an (+0,47) \\
+Le moins risqué & 0,007 & \textcolor{ok}{\textbf{accord}} & durée 4 mois ($-$1,29), pas de compte courant ($-$0,94), historique (\,$-$0,60), ancienneté ($-$0,45) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+  \item Le refus s'explique par un \textbf{cumul de fragilités} : aucun facteur seul ne suffit.
+  \item On part du risque moyen (log-odds $-0{,}84$, soit $p \approx 0{,}30$) pour arriver à $+2{,}76$ ($p \approx 0{,}94$).
+\end{itemize}
+
+\subsection{Parcours d'une requête dans l'API}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm,
+  acteur/.style={bloc=#1, minimum width=24mm, minimum height=8mm, font=\footnotesize\bfseries},
+  msg/.style={-{Stealth[length=2mm]}, thick, draw=black!70},
+  ret/.style={-{Stealth[length=2mm]}, thick, dashed, draw=black!50},
+  m/.style={font=\scriptsize, above, inner sep=1.5pt},
+  note/.style={draw=gray!60, fill=yellow!12, font=\scriptsize, align=center, inner sep=2pt}]
+  \foreach \x/\n/\c/\t in {0/c/gray/Client, 3.6/f/teal/FastAPI, 7.4/m/prim/Modèle pyfunc, 11/n/violet/Narration, 14.2/j/warn/Journal} {
+    \node[acteur=\c] (\n) at (\x,0) {\t};
+    \draw[gray!60, dashed] (\x,-0.45) to (\x,-6.2);
+  }
+  \draw[msg] (0,-1.0) to node[m]{POST /predict (JSON)} (3.6,-1.0);
+  \node[note] at (3.6,-1.55) {validation Pydantic};
+  \draw[msg] (3.6,-2.2) to node[m]{explain(X)} (7.4,-2.2);
+  \node[note] at (7.4,-2.75) {probabilité + SHAP};
+  \draw[ret] (7.4,-3.35) to node[m]{p, décision, top-3} (3.6,-3.35);
+  \draw[msg] (3.6,-4.0) to node[m]{si narrative=true} (11,-4.0);
+  \draw[ret] (11,-4.6) to node[m]{texte (Claude ou gabarit)} (3.6,-4.6);
+  \draw[msg] (3.6,-5.2) to node[m, pos=0.8]{entrées + SHAP} (14.2,-5.2);
+  \draw[ret] (3.6,-5.8) to node[m]{200 : Prediction} (0,-5.8);
+\end{tikzpicture}
+\caption{Diagramme de séquence de \texttt{POST /predict}}
+\label{fig:sequence}
+\end{figure}
+
+\begin{minipage}[t]{0.57\linewidth}
+\textbf{Réponse de l'API} (extrait)
+\begin{lstlisting}[style=json]
+{
+ "default_probability": 0.469,
+ "decision": "refus",
+ "threshold": 0.13,
+ "top_factors": [
+  {"feature": "duration", "value": 48,
+   "shap_value": 0.954, "impact": "augmente le risque"},
+  {"feature": "credit_amount", "value": 5951.0,
+   "shap_value": -0.749, "impact": "diminue le risque"},
+  {"feature": "checking_status", "value": "<0",
+   "shap_value": 0.709, "impact": "augmente le risque"}
+ ],
+ "model_version": "models:/credit-risk-xai@champion"
+}
+\end{lstlisting}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.40\linewidth}
+\textbf{Texte généré} (\texttt{?narrative=true})
+\begin{tcolorbox}[colback=teal!6, colframe=teal, boxrule=0.5pt, arc=2pt, left=4pt, right=4pt, fontupper=\scriptsize]
+Probabilité de défaut estimée : 46,9 \% (seuil 13 \%), décision recommandée : \textbf{refus}.\\[2pt]
+Principaux facteurs :
+\begin{itemize}[leftmargin=1em]
+  \item la durée du crédit (48 mois) augmente le risque (+0,954) ;
+  \item le montant demandé (5\,951) réduit le risque ($-$0,749) ;
+  \item le solde du compte courant (<0) augmente le risque (+0,709).
+\end{itemize}
+\end{tcolorbox}
+\end{minipage}
+
+\begin{cle}[XAI + GenAI : garde-fous]
+\begin{itemize}
+  \item Le LLM \textbf{verbalise} une explication déjà calculée : il ne l'invente pas.
+  \item Le prompt lui interdit d'invoquer d'autres causes que les 3 facteurs SHAP fournis.
+  \item Sans clé API, en cas d'erreur ou de refus du modèle : retour automatique au gabarit déterministe.
+\end{itemize}
+\end{cle}
+
+% ==================================================================
+\section{Intégration MLOps}
+% ==================================================================
+
+\begin{table}[H]
+\centering
+\caption{Exigences MLOps et implémentation}
+\label{tab:mlops}
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Exigence} & \textbf{Implémentation} \\
+\midrule
+\rowcolor{grisclair} Logging SHAP dans MLflow & Métriques \texttt{shap\_importance.*}, erreur d'additivité, 6 figures, CSV d'importance, \texttt{mlflow.shap.log\_explanation} natif \\
+Explainer stocké avec le modèle & Modèle pyfunc personnalisé : pipeline, explainer, métadonnées et référence SHAP versionnés ensemble \\
+\rowcolor{grisclair} Model Registry & Modèle \texttt{credit-risk-xai}, alias \texttt{@champion}, tags \texttt{top3\_shap} et \texttt{roc\_auc} \\
+Journalisation en production & Chaque prédiction (entrées, SHAP, probabilité, version) dans \texttt{logs/predictions.jsonl} \\
+\rowcolor{grisclair} CI/CD & GitHub Actions : lint, tests, validation des explications, build Docker \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm]
+  \node[bloc=prim, text width=29mm] (p) {\texttt{pipeline.joblib}\\encodeur + XGBoost};
+  \node[bloc=teal, text width=29mm, right=of p] (e) {\texttt{explainer.joblib}\\TreeExplainer};
+  \node[bloc=warn, text width=29mm, right=of e] (md) {\texttt{metadata.json}\\seuil, importance};
+  \node[bloc=risk, text width=29mm, right=of md] (r) {\texttt{reference\_shap}\\\texttt{.parquet}};
+  \begin{scope}[on background layer]
+    \node[fit=(p)(e)(md)(r), draw=violet, fill=violet!5, thick, rounded corners=4pt, inner sep=4mm, yshift=2mm,
+          label={[font=\footnotesize\bfseries, text=violet, anchor=north, yshift=-1mm]north:Modèle MLflow pyfunc \texttt{credit-risk-xai}, version $N$, alias \texttt{@champion}}] (box) {};
+  \end{scope}
+  \node[bloc=gray, text width=29mm, below=13mm of p] (o1) {\textbf{Prédiction}\\probabilité};
+  \node[bloc=gray, text width=29mm, below=13mm of e] (o2) {\textbf{Explication}\\top-3 SHAP};
+  \node[bloc=gray, text width=29mm, below=13mm of md] (o3) {\textbf{Décision}\\accord / refus};
+  \node[bloc=gray, text width=29mm, below=13mm of r] (o4) {\textbf{Monitoring}\\base du PSI};
+  \draw[fl] (p) to (o1); \draw[fl] (e) to (o2); \draw[fl] (md) to (o3); \draw[fl] (r) to (o4);
+\end{tikzpicture}
+\caption{Contenu du modèle pyfunc : modèle, explainer et référence ne peuvent pas se désynchroniser}
+\label{fig:pyfunc}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{mlflow_runs.png}
+\caption{MLflow : deux entraînements, chacun lié à une version du modèle enregistré}
+\label{fig:runs}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.49\linewidth}
+\centering
+\includegraphics[width=\linewidth]{mlflow_run_overview.png}
+\caption{Métriques et tags du run (\texttt{xai: shap})}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.49\linewidth}
+\centering
+\includegraphics[width=\linewidth]{mlflow_run_artifacts.png}
+\caption{Artefacts SHAP consignés avec le run}
+\end{subfigure}
+\caption{Détail d'un run MLflow}
+\label{fig:run}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\linewidth, trim=0 230 380 0, clip]{mlflow_registry.png}
+\caption{Model Registry : version 2 promue avec l'alias \texttt{@champion}}
+\label{fig:registry}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Reproductibilité} : les deux runs donnent exactement les mêmes métriques (AUC 0,79434, mêmes importances).
+  \item Les importances SHAP sont des métriques MLflow : on compare le \textbf{raisonnement} de deux versions comme on compare leur AUC.
+\end{itemize}
+
+\subsection{Intégration continue et conteneurisation}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=9mm]
+  \node[bloc=gray, text width=31mm, minimum height=17mm] (l) {\textbf{1. Lint}\\ruff\\style et imports};
+  \node[bloc=sec, text width=31mm, minimum height=17mm, right=of l] (t) {\textbf{2. Tests}\\pytest, 25 tests\\PSI, SHAP, API};
+  \node[bloc=teal, text width=31mm, minimum height=17mm, right=of t] (v) {\textbf{3. Validation XAI}\\entraînement\\+ 7 portes qualité};
+  \node[bloc=prim, text width=31mm, minimum height=17mm, right=of v] (d) {\textbf{4. Docker}\\build de l'image\\+ test de \texttt{/predict}};
+  \draw[fl] (l) to (t); \draw[fl] (t) to (v); \draw[fl] (v) to (d);
+  \node[lab, above=1mm of l.north west, anchor=south west] {déclenché à chaque push et pull request};
+\end{tikzpicture}
+\caption{Pipeline GitHub Actions (\texttt{.github/workflows/ci.yml})}
+\label{fig:ci}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{github_ci.png}
+\caption{Exécution réussie de la CI sur GitHub (6 min 22 s)}
+\label{fig:github}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Docker} : image \texttt{python:3.11-slim}, modèle entraîné pendant le build, exécution sans droits root.
+  \item Démarrage en deux commandes : \texttt{docker build} puis \texttt{docker run}, API exposée sur le port 8000.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Endpoints de l'API}
+\label{tab:api}
+\begin{tabularx}{\linewidth}{@{}l l Y@{}}
+\toprule
+\textbf{Méthode} & \textbf{Route} & \textbf{Rôle} \\
+\midrule
+\rowcolor{grisclair} GET & \texttt{/health} & État et version du modèle servi \\
+POST & \texttt{/predict} & Probabilité, décision, top-3 SHAP, texte optionnel \\
+\rowcolor{grisclair} POST & \texttt{/predict/batch} & Jusqu'à 1\,000 demandeurs par appel \\
+GET & \texttt{/explain/global} & Importance SHAP globale de la version servie \\
+\rowcolor{grisclair} GET & \texttt{/monitoring/drift} & PSI des SHAP journalisés face à la référence \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+% ==================================================================
+\section{Surveillance de la dérive des explications}
+% ==================================================================
+
+\textbf{Idée clé} : surveiller les valeurs SHAP, et pas seulement les entrées.
+\begin{itemize}
+  \item Une dérive sur une variable peu utilisée par le modèle est sans conséquence.
+  \item Un petit changement d'une variable dominante, ou d'une combinaison de variables, peut changer beaucoup de décisions.
+  \item Le PSI sur SHAP mesure directement le \textbf{changement de raisonnement} du modèle.
+\end{itemize}
+
+\[
+  \mathrm{PSI} = \sum_{k=1}^{10} (c_k - r_k)\,\ln\frac{c_k}{r_k}
+  \qquad
+  \begin{array}{l}
+    r_k, c_k : \text{part de la référence et de la production dans le décile } k\\
+    \textcolor{ok}{< 0{,}10 \text{ stable}} \quad \textcolor{warn}{0{,}10 \text{ à } 0{,}25 \text{ alerte}} \quad \textcolor{risk}{> 0{,}25 \text{ dérive}}
+  \end{array}
+\]
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=6mm and 8mm]
+  \node[bloc=violet, text width=27mm] (ref) {\textbf{Référence}\\SHAP du jeu de test\\(dans le modèle)};
+  \node[bloc=warn, text width=27mm, below=of ref] (cur) {\textbf{Production}\\SHAP journalisés\\(N dernières requêtes)};
+  \coordinate (mid) at ($(ref.east)!0.5!(cur.east)$);
+  \node[bloc=prim, text width=24mm, right=12mm of mid] (bin) {\textbf{Déciles}\\de la référence};
+  \node[bloc=prim, text width=22mm, right=of bin] (psi) {\textbf{PSI}\\par variable};
+  \node[bloc=ok, text width=17mm, minimum height=7mm, right=12mm of psi, yshift=10mm] (s) {stable};
+  \node[bloc=warn, text width=17mm, minimum height=7mm, right=12mm of psi] (w) {alerte};
+  \node[bloc=risk, text width=17mm, minimum height=7mm, right=12mm of psi, yshift=-10mm] (d) {dérive};
+  \node[bloc=gray, text width=30mm, below=8mm of psi, xshift=8mm] (plus) {+ PSI du score\\+ rang d'importance\\+ rapport Evidently};
+  \draw[fl] (ref.east) to (bin);
+  \draw[fl] (cur.east) to (bin);
+  \draw[fl] (bin) to (psi);
+  \draw[fl] (psi.east) to (s.west); \draw[fl] (psi) to (w); \draw[fl] (psi.east) to (d.west);
+\end{tikzpicture}
+\caption{Chaîne de calcul de la dérive des explications}
+\label{fig:monitoring}
+\end{figure}
+
+\textbf{Expérience} : deux lots simulés de 500 demandeurs (\texttt{monitoring/simulate\_production.py}).
+
+\begin{table}[H]
+\centering
+\caption{Résultats du monitoring sur les deux scénarios}
+\label{tab:drift}
+\begin{tabularx}{\linewidth}{@{}l Y c c c c@{}}
+\toprule
+\textbf{Lot} & \textbf{Construction} & \textbf{Statut} & \textbf{PSI SHAP max} & \textbf{PSI score} & \textbf{Spearman} \\
+\midrule
+\rowcolor{grisclair} Stable & Rééchantillonnage du jeu de test & \textcolor{ok}{\textbf{STABLE}} & 0,038 & 0,010 & 0,998 \\
+Dégradé & Durée $\times$1,3 à 1,9, montant $\times$1,4 à 2,2, 45 \% de comptes à découvert, 40 \% d'épargne < 100 DM & \textcolor{risk}{\textbf{DRIFT}} & 0,819 & 0,463 & 0,981 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[ybar, width=\linewidth, height=5.8cm, bar width=9pt, ymin=0, ymax=0.9,
+  xtick={1,...,7}, xticklabels={Durée, Montant, {Taux\\d'effort}, Âge, {Autres\\crédits}, {Ancienneté\\résidence}, {Personnes\\à charge}}, xticklabel style={align=center},
+  tick label style={font=\scriptsize}, ylabel={PSI}, label style={font=\footnotesize},
+  /pgf/number format/use comma, legend style={font=\scriptsize, at={(0.99,0.97)}, anchor=north east},
+  enlarge x limits=0.08, axis x line*=bottom, axis y line*=left, ymajorgrids, grid style={gray!20}]
+  \addplot[fill=gray!55, draw=gray] coordinates {(1,0.785) (2,0.577) (3,0.092) (4,0.012) (5,0.001) (6,0.000) (7,0.000)};
+  \addplot[fill=risk!75, draw=risk] coordinates {(1,0.597) (2,0.159) (3,0.318) (4,0.026) (5,0.163) (6,0.087) (7,0.431)};
+  \legend{PSI des entrées, PSI des SHAP}
+  \addplot[sharp plot, dashed, warn, thick, forget plot] coordinates {(0.4,0.10) (7.6,0.10)};
+  \addplot[sharp plot, dashed, risk, thick, forget plot] coordinates {(0.4,0.25) (7.6,0.25)};
+\end{axis}
+\end{tikzpicture}
+\caption{Scénario dégradé : PSI des entrées face au PSI des SHAP (variables numériques)}
+\label{fig:psicompare}
+\end{figure}
+
+\begin{cle}[Ce que le monitoring des explications apporte]
+\begin{itemize}
+  \item \textbf{Personnes à charge} : entrée inchangée (PSI 0,000) mais SHAP en dérive (0,431). Les interactions apprises par les arbres déplacent sa contribution. Un monitoring des entrées ne le voit pas.
+  \item \textbf{Taux d'effort} : entrée stable (0,092) mais SHAP en dérive (0,318).
+  \item \textbf{Montant} : forte dérive en entrée (0,577) mais faible en SHAP (0,159). Le modèle y est peu sensible : l'impact réel sur les décisions est limité.
+  \item La hiérarchie des facteurs reste la même (Spearman 0,98) : la population change, pas la logique du modèle.
+\end{itemize}
+\end{cle}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.49\linewidth}
+\centering
+\includegraphics[width=\linewidth]{psi_shap.png}
+\caption{PSI SHAP par variable (lot dégradé)}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.49\linewidth}
+\centering
+\includegraphics[width=\linewidth, trim=0 300 0 0, clip]{evidently_drift.png}
+\caption{Rapport Evidently sur les colonnes SHAP}
+\end{subfigure}
+\caption{Rapports de dérive produits par \texttt{monitoring/run\_monitoring.py}}
+\label{fig:driftreports}
+\end{figure}
+
+\begin{itemize}
+  \item Evidently confirme le diagnostic : dérive détectée sur 14 des 18 colonnes SHAP (test de Kolmogorov-Smirnov).
+  \item Les rapports (JSON, Markdown, PNG, HTML) sont aussi enregistrés dans l'expérience MLflow \texttt{credit-risk-xai-monitoring}.
+  \item En production, \texttt{GET /monitoring/drift} calcule le même rapport sur les dernières prédictions journalisées.
+\end{itemize}
+
+% ==================================================================
+\section{Tests et validation des explications}
+% ==================================================================
+
+\begin{table}[H]
+\centering
+\caption{Tests automatisés (25 tests pytest)}
+\label{tab:tests}
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Test} & \textbf{Ce qu'il garantit} \\
+\midrule
+\rowcolor{grisclair} Additivité SHAP (tolérance $10^{-3}$) & Les explications reconstruisent exactement la prédiction \\
+Une valeur SHAP par variable & Pas d'éclatement one-hot, explications lisibles \\
+\rowcolor{grisclair} Top-3 correct & Plus fortes contributions, signe et libellé cohérents \\
+Déterminisme & Même demande, même explication (auditabilité) \\
+\rowcolor{grisclair} Cohérence métier & Découvert $\Rightarrow$ SHAP moyen > 0 ; corrélation durée et SHAP durée > 0,5 \\
+Perturbation locale & Passer le solde à \texttt{<0} augmente $p$ et le SHAP du solde \\
+\rowcolor{grisclair} Attributs sensibles & Absents du modèle et des explications \\
+PSI et API & Cas limites du PSI, validation des entrées, endpoints, journalisation \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Portes de qualité de la CI sur le modèle réellement servi}
+\label{tab:portes}
+\begin{tabularx}{\linewidth}{@{}c Y c@{}}
+\toprule
+\textbf{\#} & \textbf{Vérification} & \textbf{Résultat} \\
+\midrule
+\rowcolor{grisclair} 1 & ROC AUC $\geq$ 0,70 & \textcolor{ok}{\textbf{OK}} (0,794) \\
+2 & Additivité SHAP < $10^{-3}$ & \textcolor{ok}{\textbf{OK}} ($4\cdot10^{-6}$) \\
+\rowcolor{grisclair} 3 & Importance globale reproductible & \textcolor{ok}{\textbf{OK}} \\
+4 & Référence SHAP conforme au modèle & \textcolor{ok}{\textbf{OK}} \\
+\rowcolor{grisclair} 5 & Top-3 de l'API correct & \textcolor{ok}{\textbf{OK}} \\
+6 & Lot stable non alerté & \textcolor{ok}{\textbf{OK}} (0,038) \\
+\rowcolor{grisclair} 7 & Lot dégradé détecté & \textcolor{ok}{\textbf{OK}} (0,819) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==================================================================
+\section{Limites et perspectives}
+% ==================================================================
+
+\begin{table}[H]
+\centering
+\caption{Limites identifiées et pistes d'amélioration}
+\label{tab:limites}
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Sujet} & \textbf{Limite} & \textbf{Piste} \\
+\midrule
+\rowcolor{grisclair} Taille des données & 1\,000 lignes : PSI bruité sur 300 à 500 lignes & Fenêtres glissantes plus larges, test bootstrap avant alerte \\
+Biais historiques & Le modèle reproduit les décisions passées & Audit d'équité (taux de refus par tranche d'âge) \\
+\rowcolor{grisclair} Interactions & Dérive indirecte expliquée a posteriori & Suivre les valeurs d'interaction SHAP \\
+Reproductibilité & Seuil 0,13 sous Windows, 0,16 dans Docker (Linux) & Entraîner uniquement dans l'image Docker ou la CI \\
+\rowcolor{grisclair} Passage à l'échelle & Jeu de données réduit & Home Credit (300\,000 lignes) avec LightGBM \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==================================================================
+\section{Conclusion}
+% ==================================================================
+
+\begin{itemize}
+  \item Le système prédit le risque de défaut avec une AUC de \textbf{0,794} et un rappel des défauts de \textbf{89 \%}.
+  \item Chaque décision est expliquée par ses 3 facteurs SHAP, avec un texte client optionnel fidèle au modèle.
+  \item Modèle, explainer et référence SHAP sont versionnés ensemble dans MLflow : l'explication servie correspond toujours au modèle servi.
+  \item Le PSI sur les SHAP détecte des dérives de raisonnement invisibles sur les entrées seules.
+  \item La CI vérifie à chaque push la qualité du modèle \textbf{et} la cohérence de ses explications.
+\end{itemize}
+
+\section*{Références}
+\addcontentsline{toc}{section}{Références}
+\begin{enumerate}[label={[\arabic*]}]
+  \item S. M. Lundberg, S.-I. Lee. \textit{A Unified Approach to Interpreting Model Predictions}. NeurIPS, 2017.
+  \item C. Molnar. \textit{Interpretable Machine Learning}. 2022.
+  \item H. Hofmann. \textit{Statlog (German Credit Data)}. UCI Machine Learning Repository, 1994.
+  \item Documentation MLflow : module \texttt{mlflow.shap} et Model Registry.
+  \item Documentation Evidently AI : \textit{Data Drift Preset}.
+  \item \textit{XAI Observability: Monitoring Explainability Drift in Production Models}. Zenodo, 2026.
+\end{enumerate}
+
+\end{document}

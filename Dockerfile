@@ -1,13 +1,19 @@
+# syntax=docker/dockerfile:1
 FROM python:3.11-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    PIP_DEFAULT_TIMEOUT=120 PIP_RETRIES=10
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
+# xgboost-cpu : même paquet sans la dépendance CUDA nvidia-nccl (~300 Mo inutiles ici).
+# Le cache pip persiste entre les builds : une connexion coupée ne fait pas tout retélécharger.
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    sed 's/^xgboost==/xgboost-cpu==/' requirements.txt > /tmp/requirements-docker.txt \
+    && pip install -r /tmp/requirements-docker.txt
 
 COPY credit_xai/ credit_xai/
 COPY monitoring/ monitoring/
